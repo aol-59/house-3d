@@ -39,15 +39,19 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  const lightTex=atlas(bakedLight),nightTex=atlas(nightLight);
  const circuits=atlas(circuitMap);
  circuits.minFilter=circuits.magFilter=THREE.NearestFilter;
- const switches={value:power};
+ const switches={value:power},noLamps=new Float32Array(power.length);
  const sky=new THREE.Mesh(new THREE.SphereGeometry(54,32,16),new THREE.ShaderMaterial({
-  side:THREE.BackSide,depthWrite:false,uniforms:{night},
+  side:THREE.BackSide,depthWrite:false,uniforms:{night,...sunShadows.uniforms},
   vertexShader:'varying vec3 dir; void main(){ dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}',
-  fragmentShader:`varying vec3 dir;uniform float night;
+  fragmentShader:`varying vec3 dir;uniform float night;uniform vec3 sunDir;uniform float sunLevel;
   void main(){
    vec3 n=normalize(dir);float q=smoothstep(-.1,.76,n.y);
    vec3 c=mix(vec3(.89,.91,.91),vec3(.285,.55,.87),q);
-   c+=.18*pow(max(0.,dot(n,normalize(vec3(.76,1.29,1.1)))),8.);
+   float dist=length(n-sunDir);
+   float horizon=1.-smoothstep(-.10,.36,sunDir.y);
+   c=mix(c,vec3(1.,.385,.128),horizon*exp(-abs(n.y)*4.)*(.34+.65*exp(-dist)));
+   c+=vec3(1.,.75,.42)*(exp(-dist*5.)*.6+exp(-dist*36.)*2.5)*sunLevel;
+   c+=vec3(5.,4.,2.)*(1.-smoothstep(.004,.006,dist))*smoothstep(-.014,.003,sunDir.y);
    vec3 dark=mix(vec3(.041,.055,.108),vec3(.003,.006,.026),sqrt(q));
    dark+=vec3(.04,.017,.006)*exp(-14.*abs(n.y));
    c=mix(c,dark,night);
@@ -97,14 +101,12 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  #endif
  void main(){
   electricValue=powered(circuit);
-  surfaceUV=uv;P=position;N=normal;
-  #ifdef STAND
-  P=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;
-  #endif
+  surfaceUV=uv;P=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;
+
   lm=litUV;lightValue=mix(bounced,afterDark,night);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`;
- const frag=electric+`
+ const frag=electric+sunShader+`
  uniform sampler2D lightmap,nightMap,circuitTex;
  uniform float fixture;
  varying vec2 surfaceUV;
@@ -149,7 +151,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   vec2 uv=an.y>max(an.x,an.z)?world.xy:vec2(an.x>an.z?world.y:world.x,world.z);
   vec3 E=lm.x>0.?mix(texture2D(lightmap,lm).rgb,texture2D(nightMap,lm).rgb,night):lightValue;
   vec3 bulb=lm.x>0.?sampleCircuits(lm):electricValue;
-  E=E*E*4.515625 + bulb*mix(vec3(.98,.748,.531),vec3(1.,.618,.335),night);
+  E=E*E*4.515625*mix(skyGain,1.,night) + bulb*mix(vec3(.98,.748,.531),vec3(1.,.618,.335),night);
   vec3 base=pigment;
   float rough=.72;
   vec4 g=texture2D(noise,uv*1.18)-.5;
@@ -228,7 +230,9 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   vec3 env=mix(vec3(.45,.355,.25),vec3(.75,.87,1.07),up);
   env=mix(env,mix(vec3(.158,.087,.048),vec3(.057,.08,.16),up),night);
   float gloss=1.-rough;
-  float spec=(1.-night)*pow(max(0.,dot(refl,normalize(vec3(.76,1.29,1.10)))),8.+gloss*65.);
+  float sunlit=(1.-night)*solarVisibility(P,initial);
+  E+=sunColor*sunlit*max(0.,dot(n,sunDir));
+  float spec=sunlit*sunLevel*pow(max(0.,dot(refl,sunDir)),16.+gloss*95.);
   float br=dot(E,vec3(.25,.60,.15));
   float soft=dot(n-initial,vec3(.43,.55,.49));
   vec3 c=base*E*(1.+.50*soft);
@@ -332,7 +336,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    defines.LAMP=1;
    sources.push([Number(name.slice(4)),v=>fixture.value=v]);
   }
-  const uniforms={fixture,switches,colors:{value:tint},circuitTex:{value:circuits},night,nightMap:{value:nightTex},lightmap:{value:lightTex},noise:{value:noise},pigment:{value:new THREE.Color(...col)},exposure};
+  const uniforms={...sunShadows.uniforms,fixture,switches,colors:{value:tint},circuitTex:{value:circuits},night,nightMap:{value:nightTex},lightmap:{value:lightTex},noise:{value:noise},pigment:{value:new THREE.Color(...col)},exposure};
   if(name.startsWith('lr/')){
    defines.PILOT=1;if(name.includes('|'))defines.STAND=1;
    const tag=name==='lr/Screen walnut'?'Smoked walnut':name.slice(3).split('|')[0].replace(/@$/,'');
@@ -423,7 +427,8 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  }
  return (x,y,z,blend=0)=>{
   night.value=blend;
-  for(const [id,update] of sources)update(power[id]*Math.min(1,Math.max(tint[id*3],tint[id*3+1],tint[id*3+2])),blend);
+  switches.value=sunClock?.natural?noLamps:power;
+  for(const [id,update] of sources)update(switches.value[id]*Math.min(1,Math.max(tint[id*3],tint[id*3+1],tint[id*3+2])),blend);
   casing.color.lerpColors(shellDay,shellNight,blend);
   const front=5.32+6.36*THREE.MathUtils.smoothstep(z,5.3,7.9);
   const court=Math.max(5.15-x,y-17.15,11.9-y);

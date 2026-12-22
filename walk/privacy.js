@@ -20,7 +20,7 @@ function installPrivacy(bridge){
    b.setAttribute('aria-pressed',String(isClosed));
    b.textContent=houseLanguage.t((isClosed?'Open ':'Close ')+name[i].toLowerCase());
   });
-  dirty=true;
+  syncRows();dirty=true;
  }
  for(const key in controls){
   controls[key].onclick=()=>{
@@ -64,9 +64,99 @@ function installPrivacy(bridge){
  drape('privacyFamily',true,5.218,13.765,15.337,.004,true);
  drape('privacyFamily',true,5.218,16.069,17.029,.142);
  scene.add(stage);
+ // The same roller blinds serve both versions of the walk. Keep geometry in
+ // world space so the solar depth pass can follow each panel and leading rail.
+ const rollers=[],rollerStage=new THREE.Group(),cube=new THREE.BoxGeometry();
+ scene.add(rollerStage);
+ function roller(i,x,y,z,width,length,side=false,roof=false){
+  const key='shade'+i;
+  if(state[key]===undefined)state[key]=100;
+  function part(color){
+   const mesh=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({color}));
+   if(side)mesh.rotation.y=Math.PI/2;
+   rollerStage.add(mesh);return mesh;
+  }
+  const panel=part(0xe3d9c7),rail=part(0x786858),cassette=part(0x706256);
+  cassette.position.set(x,z+(roof?0:.035),-y);
+  cassette.scale.set(width+.035,.065,.066);
+  rollers.push({i,key,panel,rail,cassette,x,y,z,width,length,roof,open:null});
+ }
+ for(const [id,f,x,y,w,side,sill] of [
+  [3,0,1.69,5.49,1.54,0,.85],[7,0,4.81,12.65,1.2,1,.85],[7,0,4.81,16.55,.91,1,.16],
+  [13,1,1.44,4.44,1.05,0,.85],[14,1,6.92,4.74,1.05,0,.85],[17,1,4.81,13.1,1.21,1,.85],
+  [18,1,7.225,17.44,.86,0,.85],[21,1,4.81,16.55,.91,1,.85],[23,2,2.50,11.94,1.82,0,.03],
+  [27,2,7.225,17.44,.86,0,.85]]){
+  const top=id===7&&y>16?2.88:2.32;
+  roller(id,x,y,3.3*f+top,w,top-sill,!!side);
+ }
+ // Under the rafters, guided between the existing side trims.
+ roller(2,6.51,12.60,2.951,1.87,4.21,false,true);
+ roller(31,6.46,22.64,2.951,1.55,1.52,false,true);
+ function moveRollers(dt){
+  for(const r of rollers){
+   const {panel,rail,cassette,x:cx,y:cy,z,width,roof}=r;
+   const hidden=roof&&layout===originalRoom;
+   panel.visible=rail.visible=cassette.visible=!hidden;
+   if(hidden)continue;
+   const pass=r.i===23&&floor===2&&Math.abs(y-11.9)<.88&&Math.abs(x-2.5)<1.15&&!state.lock23;
+   const goal=pass?1:state[r.key]/100;
+   panel.material.color.setRGB(.78,.704,.593).multiplyScalar(1-blend*(sunClock?.natural ? .93 : .72));
+   if(r.open===goal)continue;
+   r.open=(r.open===null||reduced.matches)?goal:r.open+THREE.MathUtils.clamp(goal-r.open,-dt*1.7,dt*1.7);
+   const length=.016+(r.length-.016)*(1-r.open);
+   if(roof){
+    panel.position.set(cx,z,-cy-length/2);panel.scale.set(width,.014,length);
+    rail.position.set(cx,z,-cy-length);rail.scale.set(width,.033,.027);
+   }else{
+    panel.position.set(cx,z-length/2,-cy);panel.scale.set(width,length,.016);
+    rail.position.set(cx,z-length,-cy);rail.scale.set(width,.029,.029);
+   }
+   dirty=true;
+  }
+ }
+ const groups=[
+  ['all','All curtains'],['majlis','Skylit majlis'],['privacyEntry','Entrance curtains'],
+  ['privacyFamily','Family room curtains'],['shade2','Majlis skylight'],['shade31','Storage skylight'],
+  ...[3,7,13,14,17,18,21,23,27].map(i=>['shade'+i,zones[i-1][1]])
+ ];
+ const rows=[...document.querySelectorAll('.curtainRow')];
+ const majlisKeys=['privacyEntry','privacyFamily','shade2'];
+ function selection(value){
+  if(value==='all')return [...new Set([...Object.keys(controls),...rollers.map(r=>r.key)])]
+   .filter(k=>layout!==originalRoom||(!majlisKeys.includes(k)&&k!=='shade31'));
+  return value==='majlis'?majlisKeys:[value];
+ }
+ function syncRows(){
+  for(const row of rows){
+   const select=row.querySelector('select');
+   for(const option of select.options)option.disabled=layout===originalRoom&&['majlis',...majlisKeys,'shade31'].includes(option.value);
+   if(select.selectedOptions[0]?.disabled)select.value='all';
+   const keys=selection(select.value);
+   for(const b of row.querySelectorAll('button')){
+    const open=b.dataset.curtain==='open';
+    b.textContent=houseLanguage.arabic?(open?'فتح':'إغلاق'):(open?'Open':'Close');
+    b.setAttribute('aria-pressed',String(keys.every(k=>state[k]===(k in controls?+!open:open?100:0))));
+   }
+  }
+ }
+ for(const row of rows){
+  const select=row.querySelector('select');
+  for(const [key,label] of groups)select.add(new Option(label,key));
+  select.onchange=()=>{for(const r of rows)r.querySelector('select').value=select.value;syncRows()};
+  for(const b of row.querySelectorAll('button'))b.onclick=()=>{
+   const open=b.dataset.curtain==='open',patch={};
+   for(const key of selection(select.value)){
+    if(key in controls){automatic[key]=false;patch[key]=+!open}
+    else patch[key]=open?100:0;
+   }
+   set(patch);
+  };
+ }
+
  let lastNight=nightMode;
  function tick(dt){
   if(stage.visible!==(layout!==originalRoom)){stage.visible=layout!==originalRoom;refresh()}
+  moveRollers(dt);
   if(!stage.visible)return;
   if(lastNight!==nightMode){
    lastNight=nightMode;
@@ -74,7 +164,7 @@ function installPrivacy(bridge){
    for(const k in controls)if(automatic[k])patch[k]=+nightMode;
    if(Object.keys(patch).length){bySchedule=true;set(patch);bySchedule=false}
   }
-  const light=power[2]*tint[6];
+  const light=sunClock?.natural?0:power[2]*tint[6];
   fabric.color.setRGB(.84,.739,.606).multiplyScalar((1-blend)*(.78+.37*light)+blend*(.09+.82*light));
   for(const pair of panels){
    const u=pair.side?y:x,v=pair.side?x:y;
@@ -90,10 +180,11 @@ function installPrivacy(bridge){
   }
  }
  if(bridge)bridge.subscribe(diff=>{
+  if(Object.keys(diff).some(k=>k.startsWith("shade")))syncRows();
   for(const k in controls)if(k in diff){if(!bySchedule)automatic[k]=false;refresh()}
  });
  // Set the local initial pose without overwriting a paired controller on load.
  for(const k in controls)state[k]=+closed;
  addEventListener('houselanguage',refresh);refresh();
- return {tick,panels,state,stage};
+ return {tick,panels,state,stage,rollers,rollerStage};
 }
