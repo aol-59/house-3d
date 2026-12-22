@@ -8,6 +8,29 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  }
  const night={value:0};
  let loaded=0;
+ const textureCache=new Map();
+ function loadSurface(key){
+  if(!textureCache.has(key)){
+   textureCache.set(key,surfaces[key].map((url,i)=>{
+    const tex=new THREE.TextureLoader().load(url,()=>{if(typeof dirty!=="undefined")dirty=true});
+    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;
+    if(i===0)tex.colorSpace=THREE.SRGBColorSpace;
+    return tex;
+   }));
+  }
+  return textureCache.get(key);
+ }
+ // The authoring scene uses metric box projection for upholstery and includes
+ // artist-authored UVs for the Poly Haven models.
+ const weaves={
+  'Smoked walnut':['natural_walnut_veneer',.68],
+  'Ivory bouclé':['poly_wool_herringbone',1.65],
+  'Flat weave':['poly_wool_herringbone',.54],
+  'Clay linen':['rough_linen',1.8],
+  'Olive linen':['rough_linen',1.6],
+  'Sheer flax':['rough_linen',1.2],
+  'Honey and charcoal':['wool_boucle',1.65]
+ };
  function atlas(src){
   const tex=new THREE.TextureLoader().load(src,()=>{if(++loaded===3)ready()});
   tex.flipY=false;tex.generateMipmaps=false;tex.minFilter=tex.magFilter=THREE.LinearFilter;
@@ -63,6 +86,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  `;
  const vert=electric+`
  attribute vec2 litUV;
+ varying vec2 surfaceUV;
  attribute vec3 bounced,afterDark,circuit;
  uniform float night;
  varying vec3 P,N,lightValue;
@@ -73,12 +97,17 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  #endif
  void main(){
   electricValue=powered(circuit);
-  P=position;N=normal;lm=litUV;lightValue=mix(bounced,afterDark,night);
+  surfaceUV=uv;P=position;N=normal;lm=litUV;lightValue=mix(bounced,afterDark,night);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`;
  const frag=electric+`
  uniform sampler2D lightmap,nightMap,circuitTex;
  uniform float fixture;
+ varying vec2 surfaceUV;
+ #ifdef MAPPED
+  uniform sampler2D albedoMap,detailMap;
+  uniform float repeats;
+ #endif
  uniform float night;
  uniform sampler2D noise;
  uniform vec3 pigment;
@@ -158,6 +187,32 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   #elif defined(LEAF)
    base*=1.+.23*g.g+.12*g.r;rough=.46;
   #endif
+  #ifdef MAPPED
+   #ifdef AUTHOR
+    vec2 stMap=surfaceUV;
+   #else
+    vec2 stMap=uv*repeats;
+    #ifdef GRAIN
+     stMap=stMap.yx;
+    #endif
+   #endif
+   vec3 albedo=texture2D(albedoMap,stMap).rgb;
+   vec3 detail=texture2D(detailMap,stMap).rgb;
+   base*=albedo;
+   rough=clamp(detail.b,.21,.95);
+   // Derivative tangent frame for real-time normal mapping, including mirrored UVs.
+   vec3 q1=dFdx(P),q2=dFdy(P);
+   vec2 du=dFdx(stMap),dv=dFdy(stMap);
+   vec3 tp=cross(q2,n),bp=cross(n,q1);
+   vec3 T=tp*du.x+bp*dv.x,B=tp*du.y+bp*dv.y;
+   float inv=inversesqrt(max(1.e-18,max(dot(T,T),dot(B,B))));
+   vec2 xy=detail.rg*2.-1.;
+   n=normalize(n*sqrt(max(.045,1.-dot(xy,xy)))+.72*(T*xy.x+B*xy.y)*inv);
+   #ifdef TEXTILE
+    rough=max(.73,rough);
+    base+=vec3(.021,.018,.014);
+   #endif
+  #endif
   // Screen derivatives of the metric height field perturb the shading normal.
   vec3 dx=dFdx(P),dy=dFdy(P),sx=cross(dy,n),sy=cross(n,dx);
   float det=dot(dx,sx);
@@ -174,7 +229,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   float soft=dot(n-initial,vec3(.43,.55,.49));
   vec3 c=base*E*(1.+.50*soft);
   c+=env*gloss*(.028+.32*fr)*min(br,1.25)+spec*gloss*gloss*.105*br;
-  #ifdef FABRIC
+  #if defined(FABRIC) || defined(TEXTILE)
    c+=base*.20*fr*br;
   #endif
   #ifdef PORCELAIN
@@ -188,6 +243,31 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    float band=pow(max(0.,cos(atan(refl.x,refl.z)*4.+1.1)),12.);
    c+=env*(.045+.28*fr)*(.3+.7*up)+spec*.34+vec3(.20,.16,.125)*band*br;
   #endif
+  #ifdef PILOT
+   #ifdef UNDERLAY
+    // Short-range contact occlusion beneath the swivel base and looped table legs.
+    float tdist=length(world.xy-vec2(2.275,14.275));
+    float cdist=length(world.xy-vec2(2.335,15.986));
+    c*=1.-.29*(1.-smoothstep(.14,.59,tdist))-.36*(1.-smoothstep(.18,.56,cdist));
+   #endif
+   #ifdef LOWTABLE
+    if(world.z>.431){
+     vec2 edge=max(abs(world.xy-vec2(2.249,14.069))-vec2(.137,.103),vec2(0.));
+     float foot=distance(world.xy,vec2(2.28,14.538));
+     c*=1.-.54*exp(-29.*length(edge))-.50*(1.-smoothstep(.026,.107,foot));
+    }
+   #endif
+   // Soft reflection of the glazed entry on polished surfaces.
+   vec3 toward=normalize(vec3(4.9,1.63,-14.52)-P);
+   float shine=pow(max(0.,dot(refl,toward)),5.+60.*gloss);
+   c+=mix(vec3(.22,.21,.198),vec3(.02,.014,.009),night)*gloss*gloss*shine;
+   #ifdef LEAF
+    c+=base*mix(.052,.006,night);
+   #endif
+   #ifdef READING
+    c+=fixture*pigment*vec3(1.8,1.04,.47);
+   #endif
+  #endif
   float opacity=1.;
   #ifdef GLASS
    c=env*.82+spec*.30;opacity=.055+.54*fr;
@@ -200,7 +280,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  }`;
  const exposure={value:1},sources=[];
  const kinds={GROUT:["grout"],OAK:['oak'],NUT:['nut'],ASH:['ash'],PLASTER:['lime','cream','taupe'],ROCK:['asphalt','stone','clay','soil'],TILE:['sand','quartz'],FABRIC:['linen','ivory','olive','blue','wool'],METAL:['steel','bronze','skyglass'],LAMP:['lamp'],GLASS:['glass'],CERAMIC:['white','satin'],LEAF:['leaf','moss']};
- for(const [name,col,bytes,ib,nightBytes,controls] of daylight){
+ for(const [name,col,bytes,ib,nightBytes,controls,surfaceData] of daylight){
   const raw=decode(bytes),p=new Int16Array(raw.buffer),a=new Int8Array(raw.buffer),sh=new Uint16Array(raw.buffer);
   const count=raw.length/16,g=new THREE.BufferGeometry();
   const pos=new Float32Array(count*3),norm=new Int8Array(count*3),ao=new Uint8Array(count*3),uv=new Uint16Array(count*2);
@@ -220,6 +300,11 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   const buffer=decode(ib).buffer;
   g.setIndex(new THREE.BufferAttribute(count>65535?new Uint32Array(buffer):new Uint16Array(buffer),1));
   let defines={};for(let k in kinds)if(kinds[k].includes(name))defines[k]=1;
+  if(name.startsWith('door/')){
+   const finish=name.split('/')[2];defines=finish==='lime'?{PLASTER:1}:finish==='nut'?{NUT:1}:{OAK:1};
+  }
+  if(name.startsWith('Olive leaves'))defines.LEAF=1;
+  if(name==='Aged olive wood')defines.NUT=1;
   if(name.startsWith('tile'))defines={TILE:1,PORCELAIN:1};
   if(name.startsWith('rug'))defines={FABRIC:1,RUG:1};
   const fixture={value:1};
@@ -228,6 +313,28 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    sources.push([Number(name.slice(4)),v=>fixture.value=v]);
   }
   const uniforms={fixture,switches,colors:{value:tint},circuitTex:{value:circuits},night,nightMap:{value:nightTex},lightmap:{value:lightTex},noise:{value:noise},pigment:{value:new THREE.Color(...col)},exposure};
+  if(name.startsWith('lr/')){
+   defines.PILOT=1;
+   const tag=name.slice(3).replace(/@$/,'');
+   if(tag==='Flat weave')defines.UNDERLAY=1;
+   if(tag==='coffee_table_round_01')defines.LOWTABLE=1;
+   if(surfaceData){
+    defines.AUTHOR=1;
+    g.setAttribute('uv',new THREE.BufferAttribute(new Uint16Array(decode(surfaceData).buffer),2,true));
+   }
+   if(surfaceData||weaves[tag]){
+    const [key,repeats]=surfaceData?[tag,1]:weaves[tag];
+    const [albedoMap,detailMap]=loadSurface(key);
+    Object.assign(uniforms,{albedoMap:{value:albedoMap},detailMap:{value:detailMap},repeats:{value:repeats}});
+    defines.MAPPED=1;
+    if(key==='natural_walnut_veneer')defines.GRAIN=1;
+    else if(!surfaceData||key==='throw_pillows_01')defines.TEXTILE=1;
+   }else if(tag.startsWith('Olive leaves'))defines.LEAF=1;
+   else if(tag==='Burnished bronze')defines.METAL=1;
+   else if(tag==='Warm shade'||tag==='Opal glass'){
+    defines.READING=1;sources.push([7,v=>fixture.value=v]);
+   }else defines.PLASTER=1;
+  }
   const m=new THREE.ShaderMaterial({defines,uniforms,vertexShader:vert,fragmentShader:frag,side:THREE.DoubleSide,transparent:name==='glass',depthWrite:name!=='glass'});
   const obj=new THREE.Mesh(g,m);obj.name=name;scene.add(obj);
  }
@@ -297,7 +404,8 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   casing.color.lerpColors(shellDay,shellNight,blend);
   const front=5.32+6.36*THREE.MathUtils.smoothstep(z,5.3,7.9);
   const court=Math.max(5.15-x,y-17.15,11.9-y);
-  const edge=Math.min(y-front,22-y,court);
+  const enclosed=glowPoints.some(l=>l.at(-1)===31);
+  const edge=enclosed&&((y>11.9&&y<17.15&&x>5.15)||y>21.5)?1.1:Math.min(y-front,22-y,court);
   const inside=THREE.MathUtils.smoothstep(edge,-.75,1.20);
   exposure.value=THREE.MathUtils.lerp(.51+.79*inside,1.11+.4*inside,blend);
  };

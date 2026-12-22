@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl" data-start="ar"><meta name="robots" content="noindex,nofollow,noarchive"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>House tour</title>
+<link rel="icon" href="data:,"><title>House tour · Olive entry and dressing room</title>
 <style>
 body{margin:0;background:#f2eee7;font:14px system-ui;color:#223b39;overflow:hidden}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 25px;height:62px;background:#faf8f3}header a{color:inherit}strong{font:24px Georgia}
@@ -42,14 +42,15 @@ body.night{background:#101822;color:#f3eadb;color-scheme:dark}
 @media(max-width:510px){#lighting button{padding:8px 10px}#lighting span{display:none}}
 @media(max-width:370px){header nav{gap:4px}#lighting button{padding:7px}header a::before{content:"Tour"}header{padding:0 6px}#room{font-size:12px}}
 </style>
-<link rel="stylesheet" href="walk/switches.css">
-<link rel="stylesheet" href="walk/language.css"><script src="walk/language.js"></script>
+<link rel="stylesheet" href="walk/switches.css?v=fead7090487b">
+<link rel="stylesheet" href="walk/language.css?v=fead7090487b"><script src="walk/language.js?v=fead7090487b"></script>
 <header><strong>House tour</strong><select id="room" aria-label="Choose floor and starting point"></select><nav><a href="Tour.html" aria-label="Rendered tour">Rendered tour ↗</a>
 <div id="lighting" role="group" aria-label="House lighting">
 <button id="day" aria-label="Day" aria-pressed="true" title="Day · N to switch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>Day</span></button>
 <button id="night" aria-label="Night" aria-pressed="false" title="Night · N to switch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/></svg><span>Night</span></button>
 </div><button id="view" aria-controls="settings" aria-expanded="false">View</button><button type="button" data-language>العربية</button></nav></header>
 <section id="settings" aria-label="View settings" hidden>
+<button id="clean" style="width:100%;margin-bottom:8px" aria-keyshortcuts="V" aria-pressed="false">Hide overlays · V</button>
 <button id="furniture" aria-pressed="true" aria-keyshortcuts="F" style="width:100%;margin-bottom:10px">Hide furniture · F</button>
 <label for="speed">Walking speed <output id="speedVal" for="speed"></output></label>
 <input id="speed" type="range" min="0.5" max="5" value="1" step="0.5">
@@ -62,7 +63,28 @@ body.night{background:#101822;color:#f3eadb;color-scheme:dark}
 <p class="keyboardHelp"><b>+ / −</b> change walking speed<br><b>Shift</b> hold for double speed<br><b>F</b> show or hide furniture<br><b>L</b> switch current lights<br><b>N</b> switch day / night<br><b>W / S</b> look up / down · <b>R</b> level gaze<br><b>↑ / ↓</b> walk · <b>← / →</b> turn · <b>A / D</b> sidestep</p>
 <div><button id="defaults">Defaults</button><button id="done">Done</button></div>
 </section>
-<main></main>
+<main></main><button hidden id="doorAction" aria-keyshortcuts="E"></button>
+<style>
+#doorAction{position:absolute;z-index:3;bottom:135px;left:50%;transform:translateX(-50%);font:600 14px system-ui;white-space:nowrap;color:#fffaf0;border:1px solid #fff8;background:#193f38eb;box-shadow:0 2px 14px #0002;border-radius:24px;padding:12px 19px}
+#doorAction:hover{background:#77522e}
+@media(max-height:550px){#doorAction{bottom:111px;padding:6px 12px}}
+</style>
+<style>
+body.clean :is(#lightBar,#plan,#location){display:none!important}
+body.clean #comparison{opacity:.77}
+#comparison{display:flex;position:fixed;bottom:76px;left:50%;transform:translateX(-50%);border-radius:26px;box-shadow:0 2px 14px #33281130;background:#fcfbf7ef;padding:4px;gap:2px;z-index:2;backdrop-filter:blur(9px)}
+#comparison button{background:none;border:none;border-radius:24px;padding:9px 17px;color:#153d39;font:550 13px system-ui;white-space:nowrap}
+#comparison [aria-pressed=true]{background:#20554e;color:white}
+#comparison [disabled]{opacity:.5}
+.night #comparison{background:#1d2c39e8}.night #comparison button{color:#ffedcc}.night #comparison [aria-pressed=true]{background:#ffdfa1;color:#342a1c}
+body:has(#settings:not([hidden])) #comparison{display:none}
+@media(max-width:1040px){#location{display:none}}
+@media(max-width:760px){#comparison{left:auto;right:10px;bottom:75px;transform:none}#comparison button{font-size:12px;padding:9px 12px}}
+@media(max-width:380px){#comparison button{padding:9px 8px}}
+@media(max-height:490px){#comparison{bottom:66px}#comparison button{padding:6px 10px}}
+</style>
+<div id="comparison" role="group" aria-label="Ground floor comparison">
+<button id="original" aria-pressed="false">Original</button><button id="proposal" aria-pressed="true">Proposed</button></div>
 <output id="speedNotice" hidden></output>
 <div id="lightBar"><button id="here" role="switch" aria-checked="true" aria-keyshortcuts="L"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9ZM10 20h4m-3 2h2"/></svg><span id="currentLight"></span><span id="lightState"></span></button><button id="lightMenu" aria-controls="lightPanel" aria-expanded="false">All rooms</button></div>
 <section id="lightPanel" aria-label="Light controls" hidden>
@@ -73,10 +95,12 @@ body.night{background:#101822;color:#f3eadb;color-scheme:dark}
 <small>L switches the light where you stand.</small>
 
 </section><div id="location" aria-live="polite"></div>
-<svg id="plan" viewBox="0 0 8 25"><image id="ref" width="8" height="25" preserveAspectRatio="none"/><path id="route" fill="none" stroke="#00736c" stroke-width=".145" stroke-dasharray=".30 .18" stroke-linejoin="round" opacity=".79"/><g id="marker"><path fill="#0b8d86" opacity=".54" d="M0 0L-1.96 -3H1.96Z"/><circle r=".48" fill="#b34e22" stroke="white" stroke-width=".12"/></g></svg>
+<svg id="plan" viewBox="0 0 8 25"><image id="ref" width="8" height="25" preserveAspectRatio="none"/><g id="studyMap" stroke="#514e41" stroke-width=".105" fill="none">
+<path fill="#f4eddb" d="M.15 .15H7.84V3H.15Z"/><path d="M3.55 .15V1.94H3.71M4.51 1.94H5.75M6.67 1.94H7.8M5.4 1.94V.15M4.645 1.94V2.07M4.645 2.94V3M.15 13.08H2.72M4.1 13.08H4.85"/>
+<path d="M5.2 7.86H7.88V13.02H6.91M6.01 13.02H5.82" fill="#dbebd9"/><circle cx="6.47" cy="8.84" r=".55" fill="#758456"/></g><path id="route" fill="none" stroke="#00736c" stroke-width=".145" stroke-dasharray=".30 .18" stroke-linejoin="round" opacity=".79"/><g id="marker"><path fill="#0b8d86" opacity=".54" d="M0 0L-1.96 -3H1.96Z"/><circle r=".48" fill="#b34e22" stroke="white" stroke-width=".12"/></g></svg>
 <footer><span>W / S tilt &nbsp; · &nbsp; R level &nbsp; · &nbsp; Shift faster<br>↑ ↓ walk &nbsp; · &nbsp; ← → turn &nbsp; · &nbsp; A / D sidestep</span><div class="moveButtons"><button data-k="a" aria-label="Left">←</button><button data-k="arrowup" aria-label="Forward">↑</button><button data-k="arrowdown" aria-label="Back">↓</button><button data-k="d" aria-label="Right">→</button><button id="reset">Reset</button><button id="guide" aria-pressed="true">Route</button></div><span>Drag to look around<br>+ / − speed · <output id="pace">1×</output></span></footer>
 <div id="fallback">Loading the model. This view needs WebGL.<br><br><a href="Tour.html">Open the rendered tour</a></div>
-<script src="walk/three.min.js"></script><script src="walk/navigation-data.js"></script><script src="walk/daylight-0.js"></script><script src="walk/daylight-1.js"></script><script src="walk/daylight-2.js"></script><script src="walk/daylight-3.js"></script><script src="walk/daylight-4.js"></script><script src="walk/daylight.js"></script><script src="walk/switches.js"></script><script src="walk/interior.js"></script><script src="walk/navigation.js"></script>
+<script src="walk/mirror.js?v=fead7090487b"></script><script src="walk/doors.js?v=fead7090487b"></script><script src="walk/partition.js?v=fead7090487b"></script><script src="walk/three.min.js?v=fead7090487b"></script><script src="walk/navigation-data.js?v=fead7090487b"></script><script src="walk/surfaces.js?v=fead7090487b"></script><script src="walk/daylight-0.js?v=fead7090487b"></script><script src="walk/daylight-1.js?v=fead7090487b"></script><script src="walk/daylight-2.js?v=fead7090487b"></script><script src="walk/daylight-3.js?v=fead7090487b"></script><script src="walk/daylight-4.js?v=fead7090487b"></script><script src="walk/daylight-5.js?v=fead7090487b"></script><script src="walk/daylight-6.js?v=fead7090487b"></script><script src="walk/daylight-7.js?v=fead7090487b"></script><script src="walk/daylight.js?v=fead7090487b"></script><script src="walk/switches.js?v=fead7090487b"></script><script src="walk/interior.js?v=fead7090487b"></script><script src="walk/navigation.js?v=fead7090487b"></script>
 <script>
 const $=id=>document.getElementById(id),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(48,1,.025,75);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -92,10 +116,17 @@ let illuminate=installInterior(scene,power,tint,()=>{lightReady=true;dirty=true}
 const furnished={objects:scene.children.slice(firstObject),illuminate};
 const places=[
 ['G  ·  Street entrance',[3.46,-3.15,1.48],[3.46,5.42]],
-['G  ·  Guest entrance',7],['G  ·  Family entrance',8],['G  ·  Kitchen',12],
+['G  ·  Guest entrance',7],['G  ·  Family entrance',8],['G  ·  Family living',[4.22,12.57,1.6],[1.22,14.60]],['G  ·  Kitchen',12],
+['G  ·  Olive entry',[6.467,12.40,1.6],[6.48,16.18]],
+['G  ·  Sliding wall',[3.34,9.76,1.6],[3.11,11.92]],
+['G  ·  Tall window',[3.478,16.71,1.6],[6.45,16.26]],
+['G  ·  Back lobby',[6.09,21.16,1.6],[4.68,22.76]],
+['G  ·  Garden bedroom',[2.834,22.495,1.6],[1.095,23.545]],
+['G  ·  En suite',[4.123,23.41,1.6],[4.44,24.47]],
+['G  ·  Storage',[6.19,23.43,1.6],[6.61,24.60]],
 ['1  ·  Lounge',9],['1  ·  Primary entry',15],['1  ·  Primary bed',[6.91,8.93,4.88],[5.03,6.54]],
 ['1  ·  Bedroom 2',[4.97,18.59,4.88], [6.68,19.8]],
-['1  ·  Bedroom 3',[.93,7.95,4.88],[2.58,6.3]],
+['1  ·  Dressing room',[1.27,7.805,4.9],[2.023,4.445]],
 ['1  ·  Bedroom 4',[1.99,12.98,4.88],[3.26,14.66]],
 ['R  ·  Bedroom 5',11],['R  ·  Terrace',14],
 ['R  ·  Landing',[3.16,16.51,8.18],[3.93,18.3]],['R  ·  Rear room',[6.94,18.40,8.18],[6.85,20.6]]
@@ -137,6 +168,7 @@ const clampPitch=v=>Math.max(-1.43,Math.min(1.43,v));
 // Respect the model's road, kerb, courtyard, threshold and interior datums.
 function eyeTarget(){
  if(walker.layer!==0 || walker.z>0)return walker.z+eye;
+ if(layout!==originalRoom&&(y>=22||(x>=5.185&&y>=11.90&&y<=17.15)))return eye;
  if(y< -1.82)return eye-.20;
  if(y< -1.645)return eye-.07;
  if(y<0)return eye-.065;
@@ -153,7 +185,8 @@ function syncPosition(){
   $('ref').setAttribute('href','maps/level'+floor+'.svg');
  }
  lights.locate(x,y,floor,walker.layer);
- const label=nav.guidance(walker);
+ const label=layout!==originalRoom&&walker.layer===0&&[2,10,29,30,31].includes(lights.active)?zones[lights.active-1][1]:nav.guidance(walker);
+ $('studyMap').style.display=floor===0&&layout!==originalRoom?'':'none';
  if($('location').textContent!==houseLanguage.t(label))$('location').textContent=label;
 }
 function start(){
@@ -163,7 +196,7 @@ function start(){
  let [,k,t]=places[lastStart],p=k;
  if(typeof k==='number')[p,t]=Object.values(cams)[k-1];
  [x,y,h]=p;origin=[x,y];walker=nav.at(x,y,Math.floor(h/stairs.H));h=eyeTarget();keys.clear();
- syncPosition();yaw=Math.atan2(t[0]-x,t[1]-y);pitch=0;dirty=true;
+ syncPosition();yaw=Math.atan2(t[0]-x,t[1]-y);pitch=({3:-.212,5:.006,6:-.042,7:.068,8:-.08,9:-.092,10:-.384,11:.32,16:-.10})[lastStart]||0;dirty=true;
 }
 function fit(){
  const width=document.documentElement.clientWidth,height=Math.max(100,innerHeight-124);
@@ -212,17 +245,17 @@ $('done').onclick=()=>settings(false);
 $('defaults').onclick=()=>{setSpeed(1);$('eye').value=160;$('angle').value=84;applyView();pitch=0;dirty=true};
 for(const id of ['eye','angle'])$(id).oninput=applyView;
 menu.onchange=()=>{settings(false);start()};$('reset').onclick=start;
-let emptyRoom=null,layout=furnished;
+let emptyRoom=null,originalRoom=null,layout=furnished,lastFurnished=furnished;
 const furnitureButton=$('furniture');
 function loadLayoutFile(path){
  return new Promise((ok,fail)=>{
-  const script=document.createElement('script');script.src=path;
+  const script=document.createElement('script');script.src=path;script.async=false;
   script.onload=ok;script.onerror=fail;document.head.append(script);
  });
 }
 async function bareLayout(){
  // Independent light maps remove all furniture shadows, including at night.
- await loadLayoutFile('walk/empty-0.js');await loadLayoutFile('walk/empty-1.js');await loadLayoutFile('walk/empty-2.js');await loadLayoutFile('walk/empty.js');await loadLayoutFile('walk/empty-navigation.js');
+ await Promise.all([loadLayoutFile('walk/empty-0.js?v=fead7090487b'),loadLayoutFile('walk/empty-1.js?v=fead7090487b'),loadLayoutFile('walk/empty-2.js?v=fead7090487b'),loadLayoutFile('walk/empty-3.js?v=fead7090487b'),loadLayoutFile('walk/empty-4.js?v=fead7090487b')]);await loadLayoutFile('walk/empty.js?v=fead7090487b');await loadLayoutFile('walk/empty-navigation.js?v=fead7090487b');
  const data=window.emptyWalk;
  const temp=new THREE.Group();
  let illuminate;
@@ -239,26 +272,51 @@ function safePosition(next,state){
  }
  return null;
 }
-async function toggleFurniture(){
+async function originalLayout(){
+ await Promise.all([loadLayoutFile('walk/original-0.js?v=fead7090487b'),loadLayoutFile('walk/original-1.js?v=fead7090487b'),loadLayoutFile('walk/original-2.js?v=fead7090487b'),loadLayoutFile('walk/original-3.js?v=fead7090487b'),loadLayoutFile('walk/original-4.js?v=fead7090487b'),loadLayoutFile('walk/original-5.js?v=fead7090487b')]);await loadLayoutFile('walk/original.js?v=fead7090487b');
+ const temp=new THREE.Group(),data=window.previousLayout;
+ let illuminate;
+ await new Promise(resolve=>{illuminate=installInterior(temp,power,tint,resolve,data)});
+ return {objects:[...temp.children],illuminate,nav:createNavigation(stairs,data.masks.map(unpack))};
+}
+const oldButton=$('original'),newButton=$('proposal');
+function notice(text){
+ const el=$('speedNotice');clearTimeout(noticeTimer);el.textContent=text;el.hidden=false;
+ noticeTimer=setTimeout(()=>el.hidden=true,2000);
+}
+async function changeLayout(which){
  if(furnitureButton.disabled)return;
- furnitureButton.disabled=true;
- furnitureButton.textContent='Preparing view…';
+ const controls=[furnitureButton,oldButton,newButton];
+ controls.forEach(el=>el.disabled=true);
+ keys.clear();
  try{
-  if(!emptyRoom)emptyRoom=await bareLayout();
-  const next=layout===furnished?emptyRoom:furnished;
+  if(which==='old'&&!originalRoom||which==='empty'&&!emptyRoom)notice('Preparing view…');
+  const next=which==='old'?(originalRoom??=await originalLayout()):which==='new'?furnished:(emptyRoom??=await bareLayout());
+  $('speedNotice').hidden=true;
+  if(layout===next)return;
   
   const pose=safePosition(next.nav,walker);
-  if(!pose){furnitureButton.textContent='Move into the aisle and try again';settings(true);return}
+  if(!pose){notice('Move into the aisle and try again');return}
+  if(Math.hypot(pose.x-walker.x,pose.y-walker.y)>.025)notice('Moved clear of furniture');
   for(const o of layout.objects)scene.remove(o);
   for(const o of next.objects)scene.add(o);
-  layout=next;illuminate=next.illuminate;nav=next.nav;walker=pose;syncPosition();
-  furnitureButton.setAttribute('aria-pressed',String(layout===furnished));
-  furnitureButton.textContent=layout===furnished?'Hide furniture · F':'Show furniture · F';
+  layout=next;
+  illuminate=next.illuminate;nav=next.nav;walker=pose;syncPosition();
+  if(next!==emptyRoom)lastFurnished=next;
+  oldButton.setAttribute('aria-pressed',String(layout===originalRoom));
+  newButton.setAttribute('aria-pressed',String(layout===furnished));
+  furnitureButton.setAttribute('aria-pressed',String(layout!==emptyRoom));
+  furnitureButton.textContent=layout!==emptyRoom?'Hide furniture · F':'Show furniture · F';
   dirty=true;settings(false);
- }catch(error){console.error(error);furnitureButton.textContent='Retry loading furniture view';settings(true)}
- finally{furnitureButton.disabled=false}
+ }catch(error){console.error(error);notice('Retry loading furniture view')}
+ finally{controls.forEach(el=>el.disabled=false)}
 }
+function toggleFurniture(){return changeLayout(layout!==emptyRoom?'empty':lastFurnished===furnished?'new':'old')}
+oldButton.onclick=()=>changeLayout('old');newButton.onclick=()=>changeLayout('new');
 furnitureButton.onclick=toggleFurniture;
+const doorsUI=installDoors(),drawMirror=installMirror();
+const openAt=new URLSearchParams(location.search);
+menu.value=openAt.has('street')?'0':({entry:'5',wall:'6',window:'7',lobby:'8',bed:'9',bath:'10',store:'11',dress:'16'})[openAt.get('room')]||'0';
 applyView();start();addEventListener('resize',fit);
 addEventListener('houselanguage',()=>{dirty=true});
 let drag=null;
@@ -273,7 +331,14 @@ for(let b of document.querySelectorAll('[data-k]')){
  b.oncontextmenu=e=>e.preventDefault()
 }
 // Physical keys also work with an Arabic keyboard layout.
-const keyName=e=>e.key==='Shift'?(e.code||'Shift'):/^Key[WASDRNLF]$/.test(e.code)?e.code[3].toLowerCase():e.key.toLowerCase();
+function toggleOverlays(){
+ const hide=document.body.classList.toggle('clean');
+ $('clean').textContent=hide?'Show overlays · V':'Hide overlays · V';
+ $('clean').setAttribute('aria-pressed',String(hide));
+ settings(false);lights.open(false);dirty=true;
+}
+$('clean').onclick=toggleOverlays;
+const keyName=e=>e.key==='Shift'?(e.code||'Shift'):/^Key[WASDRNLFVE]$/.test(e.code)?e.code[3].toLowerCase():e.key.toLowerCase();
 onkeydown=e=>{
  if(e.key==='Escape'){lights.open(false);settings(false);return}
  if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT'||e.metaKey||e.ctrlKey||e.altKey)return;
@@ -284,6 +349,8 @@ onkeydown=e=>{
   const slower=k==='-'||k==='−'||e.code==='Minus'||e.code==='NumpadSubtract';
   setSpeed(walkSpeed+(slower?-.5:.5),true);return;
  }
+ if(k==='e'){if(!e.repeat)doorsUI.press();return}
+ if(k==='v'){if(!e.repeat)toggleOverlays();return}
  if(k==='f'){if(!e.repeat)toggleFurniture();return}
  if(k==='l'){e.preventDefault();if(!e.repeat)lights.flip();return}
  if(k==='n'){e.preventDefault();if(!e.repeat)setLighting(!nightMode);return}
@@ -300,6 +367,7 @@ function free(u,v){return nav.clear(walker.layer,u,v)}
 let prev=performance.now();
 function tick(now){
  const dt=Math.min(.04,(now-prev)/1000);prev=now;
+ doorsUI.tick(dt);
  const vertical=+keys.has('w')-keys.has('s');
  if(vertical){pitch=clampPitch(pitch+vertical*dt*1.05);dirty=true}
  const f=+keys.has('arrowup')-keys.has('arrowdown'),r=+keys.has('d')-keys.has('a'),turn=+keys.has('arrowright')-keys.has('arrowleft');
@@ -308,8 +376,14 @@ function tick(now){
  
  const fast=keys.has('ShiftLeft')||keys.has('ShiftRight')||keys.has('Shift');
  const distance=dt*(walker.layer>=3?.91:1.18)*walkSpeed*(fast?2:1);
- const m=distance/Math.hypot(f,r);
- nav.advance(walker,(Math.sin(yaw)*f+Math.cos(yaw)*r)*m,(Math.cos(yaw)*f-Math.sin(yaw)*r)*m);
+ // Check moving doors along the path even at full speed on a slow frame.
+ const parts=Math.max(1,Math.ceil(distance/.095)),m=distance/(parts*Math.hypot(f,r));
+ const dx=(Math.sin(yaw)*f+Math.cos(yaw)*r)*m,dy=(Math.cos(yaw)*f-Math.sin(yaw)*r)*m;
+ for(let i=0;i<parts;i++){
+  const original={...walker};
+  nav.advance(walker,dx,dy);
+  if(doorsUI.blocked(original,walker)){walker=original;break}
+ }
  syncPosition();dirty=true;
  }
  // Smooth changes in footing without overriding the viewer's gaze.
@@ -326,7 +400,7 @@ function tick(now){
  if(dirty && lightReady){camera.position.set(x,h,-y);camera.rotation.set(pitch,-yaw,0,'YXZ');illuminate(x,y,h,blend);
  $('plan').setAttribute('viewBox',y<0?'0 0 8 31':'0 0 8 25');
  $('marker').setAttribute('transform','translate('+x+' '+(25-y)+') rotate('+(yaw*180/Math.PI)+')');
- renderer.render(scene,camera);dirty=false;$('fallback').hidden=true}
+ drawMirror();renderer.render(scene,camera);dirty=false;$('fallback').hidden=true}
  requestAnimationFrame(tick)
 }
 requestAnimationFrame(tick);

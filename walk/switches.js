@@ -35,6 +35,7 @@ function houseSwitches(power,change){
  }
  function locate(x,y,f,layer){
   const id=layer>=3?stairs:1+zones.findIndex(([l,,rects])=>l===f&&(!rects.length||rects.some(([a,b,c,d])=>x>=a&&x<c&&y>=b&&y<d)));
+  if(!id)return;
   if(active!==id||level!==f){
    if(level!==f)tab=f;
    active=id;level=f;draw();

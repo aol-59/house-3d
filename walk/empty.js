@@ -1,1 +1,1 @@
-window.emptyWalk=JSON.parse(window.emptyParts.join(''));delete window.emptyParts;
+window.emptyWalk=JSON.parse(window.emptyParts.join(""));delete window.emptyParts;
