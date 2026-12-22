@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl" data-start="ar"><meta name="robots" content="noindex,nofollow,noarchive"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>House tour · Olive entry and dressing room</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="walk/measures.css?v=83c8ca80801f"><title>House tour · Terrace lounge and street suite</title>
 <style>
 body{margin:0;background:#f2eee7;font:14px system-ui;color:#223b39;overflow:hidden}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 25px;height:62px;background:#faf8f3}header a{color:inherit}strong{font:24px Georgia}
@@ -42,15 +42,45 @@ body.night{background:#101822;color:#f3eadb;color-scheme:dark}
 @media(max-width:510px){#lighting button{padding:8px 10px}#lighting span{display:none}}
 @media(max-width:370px){header nav{gap:4px}#lighting button{padding:7px}header a::before{content:"Tour"}header{padding:0 6px}#room{font-size:12px}}
 </style>
-<link rel="stylesheet" href="walk/switches.css?v=fead7090487b">
-<link rel="stylesheet" href="walk/language.css?v=fead7090487b"><script src="walk/language.js?v=fead7090487b"></script>
+<link rel="stylesheet" href="walk/switches.css?v=83c8ca80801f">
+<link rel="stylesheet" href="walk/language.css?v=83c8ca80801f"><script src="walk/language.js?v=83c8ca80801f"></script>
 <header><strong>House tour</strong><select id="room" aria-label="Choose floor and starting point"></select><nav><a href="Tour.html" aria-label="Rendered tour">Rendered tour ↗</a>
 <div id="lighting" role="group" aria-label="House lighting">
 <button id="day" aria-label="Day" aria-pressed="true" title="Day · N to switch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>Day</span></button>
 <button id="night" aria-label="Night" aria-pressed="false" title="Night · N to switch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/></svg><span>Night</span></button>
 </div><button id="view" aria-controls="settings" aria-expanded="false">View</button><button type="button" data-language>العربية</button></nav></header>
+<style>
+#standAdjust{width:100%;margin-bottom:8px}
+#settings.adjusting>:not(#standPanel){display:none!important}
+#settings:not(.adjusting) #standPanel{display:none}
+#settings.adjusting{width:265px}
+#standPanel input{margin:3px 0 8px;height:24px;direction:ltr}
+#standPanel output{direction:ltr;font-variant-numeric:tabular-nums;font-weight:400}
+#standPanel h3{margin:0 0 12px;font:600 15px system-ui}
+#standPanel button{padding:8px 12px}
+@media(max-width:650px) and (orientation:portrait){
+ html[dir] #settings.adjusting{top:auto;bottom:6px;left:0;right:0;margin:auto;width:94vw;padding:10px 14px;box-sizing:border-box}
+ #standPanel h3{display:none}
+ #standPanel input{margin:0 0 2px}
+}
+</style>
 <section id="settings" aria-label="View settings" hidden>
-<button id="clean" style="width:100%;margin-bottom:8px" aria-keyshortcuts="V" aria-pressed="false">Hide overlays · V</button>
+<button id="standAdjust" aria-controls="standPanel" hidden>Adjust TV stand</button>
+<section id="standPanel" aria-label="Adjust TV stand">
+ <h3>Adjust TV stand</h3>
+ <label for="standHeight">Height <output id="standHeightVal" for="standHeight"></output></label>
+ <input id="standHeight" type="range" min="92" max="144" value="109">
+ <label for="standSwivel">Swivel <output id="standSwivelVal" for="standSwivel"></output></label>
+ <input id="standSwivel" type="range" min="-35" max="35" value="-15">
+ <label for="standTilt">Tilt <output id="standTiltVal" for="standTilt"></output></label>
+ <input id="standTilt" type="range" min="-10" max="10" value="-4">
+ <div><button id="standReset">Reset stand</button><button id="standDone">Done</button></div>
+</section>
+<div style="gap:6px;margin-bottom:10px"><button id="tvPower" style="flex:1;padding:9px 4px"></button><button id="tvSlats" style="flex:1.5;padding:9px 4px"></button></div><fieldset style="margin:0 0 10px;border:1px solid #998c7866;border-radius:9px;padding:6px">
+ <legend style="font-size:13px;padding:0 6px">Majlis privacy</legend>
+ <button id="entryDrape" style="display:block;width:100%;font-size:13px;padding:8px 4px"></button>
+ <button id="familyDrape" style="display:block;width:100%;font-size:13px;margin-top:4px;padding:8px 4px"></button>
+</fieldset><button id="dimensions" style="width:100%;margin-bottom:8px" aria-pressed="true">Room dimensions</button><button id="clean" style="width:100%;margin-bottom:8px" aria-keyshortcuts="V" aria-pressed="false">Hide overlays · V</button>
 <button id="furniture" aria-pressed="true" aria-keyshortcuts="F" style="width:100%;margin-bottom:10px">Hide furniture · F</button>
 <label for="speed">Walking speed <output id="speedVal" for="speed"></output></label>
 <input id="speed" type="range" min="0.5" max="5" value="1" step="0.5">
@@ -94,13 +124,14 @@ body:has(#settings:not([hidden])) #comparison{display:none}
 <div class="bar actions"><span id="lightCount"></span><button data-power="1">All on</button><button data-power="0">All off</button></div>
 <small>L switches the light where you stand.</small>
 
-</section><div id="location" aria-live="polite"></div>
+</section><div id="measure" hidden></div><div id="location" aria-live="polite"></div>
 <svg id="plan" viewBox="0 0 8 25"><image id="ref" width="8" height="25" preserveAspectRatio="none"/><g id="studyMap" stroke="#514e41" stroke-width=".105" fill="none">
-<path fill="#f4eddb" d="M.15 .15H7.84V3H.15Z"/><path d="M3.55 .15V1.94H3.71M4.51 1.94H5.75M6.67 1.94H7.8M5.4 1.94V.15M4.645 1.94V2.07M4.645 2.94V3M.15 13.08H2.72M4.1 13.08H4.85"/>
-<path d="M5.2 7.86H7.88V13.02H6.91M6.01 13.02H5.82" fill="#dbebd9"/><circle cx="6.47" cy="8.84" r=".55" fill="#758456"/></g><path id="route" fill="none" stroke="#00736c" stroke-width=".145" stroke-dasharray=".30 .18" stroke-linejoin="round" opacity=".79"/><g id="marker"><path fill="#0b8d86" opacity=".54" d="M0 0L-1.96 -3H1.96Z"/><circle r=".48" fill="#b34e22" stroke="white" stroke-width=".12"/></g></svg>
+<path fill="#f4eddb" d="M.15 .15H7.84V3H.15Z"/><path d="M3.395 3V1.30H3.50M4.30 1.30H5.2225M5.2225 3V1.2M5.2225 .29V.15M.15 13.08H.64M4.36 13.08H4.85"/>
+<path d="M5.2 7.86H7.88V13.02H6.91M6.01 13.02H5.82" fill="#dbebd9"/><path fill="#f4eddb" stroke="none" d="M.1 21.19H2.52V25H.1Z"/>
+ <path d="M1.27 24.91H.10V21.19H2.52V24.91H2.18M.1 22.51H1.2M2.02 22.51H2.52"/></g><path id="measurePlan" fill="none" stroke="#df883a" stroke-width=".067"/><path id="route" fill="none" stroke="#00736c" stroke-width=".145" stroke-dasharray=".30 .18" stroke-linejoin="round" opacity=".79"/><g id="marker"><path fill="#0b8d86" opacity=".54" d="M0 0L-1.96 -3H1.96Z"/><circle r=".48" fill="#b34e22" stroke="white" stroke-width=".12"/></g></svg>
 <footer><span>W / S tilt &nbsp; · &nbsp; R level &nbsp; · &nbsp; Shift faster<br>↑ ↓ walk &nbsp; · &nbsp; ← → turn &nbsp; · &nbsp; A / D sidestep</span><div class="moveButtons"><button data-k="a" aria-label="Left">←</button><button data-k="arrowup" aria-label="Forward">↑</button><button data-k="arrowdown" aria-label="Back">↓</button><button data-k="d" aria-label="Right">→</button><button id="reset">Reset</button><button id="guide" aria-pressed="true">Route</button></div><span>Drag to look around<br>+ / − speed · <output id="pace">1×</output></span></footer>
 <div id="fallback">Loading the model. This view needs WebGL.<br><br><a href="Tour.html">Open the rendered tour</a></div>
-<script src="walk/mirror.js?v=fead7090487b"></script><script src="walk/doors.js?v=fead7090487b"></script><script src="walk/partition.js?v=fead7090487b"></script><script src="walk/three.min.js?v=fead7090487b"></script><script src="walk/navigation-data.js?v=fead7090487b"></script><script src="walk/surfaces.js?v=fead7090487b"></script><script src="walk/daylight-0.js?v=fead7090487b"></script><script src="walk/daylight-1.js?v=fead7090487b"></script><script src="walk/daylight-2.js?v=fead7090487b"></script><script src="walk/daylight-3.js?v=fead7090487b"></script><script src="walk/daylight-4.js?v=fead7090487b"></script><script src="walk/daylight-5.js?v=fead7090487b"></script><script src="walk/daylight-6.js?v=fead7090487b"></script><script src="walk/daylight-7.js?v=fead7090487b"></script><script src="walk/daylight.js?v=fead7090487b"></script><script src="walk/switches.js?v=fead7090487b"></script><script src="walk/interior.js?v=fead7090487b"></script><script src="walk/navigation.js?v=fead7090487b"></script>
+<script src="walk/privacy.js?v=83c8ca80801f"></script><script src="walk/measures.js?v=83c8ca80801f"></script><script src="walk/media.js?v=83c8ca80801f"></script><script src="walk/mirror.js?v=83c8ca80801f"></script><script src="walk/doors.js?v=83c8ca80801f"></script><script src="walk/partition.js?v=83c8ca80801f"></script><script src="walk/three.min.js?v=83c8ca80801f"></script><script src="walk/navigation-data.js?v=83c8ca80801f"></script><script src="walk/surfaces.js?v=83c8ca80801f"></script><script src="walk/daylight-0.js?v=83c8ca80801f"></script><script src="walk/daylight-1.js?v=83c8ca80801f"></script><script src="walk/daylight-2.js?v=83c8ca80801f"></script><script src="walk/daylight-3.js?v=83c8ca80801f"></script><script src="walk/daylight-4.js?v=83c8ca80801f"></script><script src="walk/daylight-5.js?v=83c8ca80801f"></script><script src="walk/daylight-6.js?v=83c8ca80801f"></script><script src="walk/daylight-7.js?v=83c8ca80801f"></script><script src="walk/daylight-8.js?v=83c8ca80801f"></script><script src="walk/daylight-9.js?v=83c8ca80801f"></script><script src="walk/daylight-10.js?v=83c8ca80801f"></script><script src="walk/daylight.js?v=83c8ca80801f"></script><script src="walk/switches.js?v=83c8ca80801f"></script><script src="walk/interior.js?v=83c8ca80801f"></script><script src="walk/navigation.js?v=83c8ca80801f"></script>
 <script>
 const $=id=>document.getElementById(id),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(48,1,.025,75);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -117,22 +148,33 @@ const furnished={objects:scene.children.slice(firstObject),illuminate};
 const places=[
 ['G  ·  Street entrance',[3.46,-3.15,1.48],[3.46,5.42]],
 ['G  ·  Guest entrance',7],['G  ·  Family entrance',8],['G  ·  Family living',[4.22,12.57,1.6],[1.22,14.60]],['G  ·  Kitchen',12],
-['G  ·  Olive entry',[6.467,12.40,1.6],[6.48,16.18]],
-['G  ·  Sliding wall',[3.34,9.76,1.6],[3.11,11.92]],
+['G  ·  Family entry',[6.467,12.40,1.6],[6.48,16.18]],
+['G  ·  Sliding wall',[3.217,9.49,1.6],[2.74,11.92]],
 ['G  ·  Tall window',[3.478,16.71,1.6],[6.45,16.26]],
-['G  ·  Back lobby',[6.09,21.16,1.6],[4.68,22.76]],
-['G  ·  Garden bedroom',[2.834,22.495,1.6],[1.095,23.545]],
-['G  ·  En suite',[4.123,23.41,1.6],[4.44,24.47]],
-['G  ·  Storage',[6.19,23.43,1.6],[6.61,24.60]],
+['G  ·  Storage entrance',[6.135,20.45,1.6],[6.16,23.9]],
+['G  ·  Garden bedroom',[3.061,24.12,1.6],[1.07,23.305]],
+['G  ·  En suite',[3.878,23.482,1.6],[4.394,22.29]],
+['G  ·  Storage',[6.326,22.625,1.6],[6.26,24.63]],
 ['1  ·  Lounge',9],['1  ·  Primary entry',15],['1  ·  Primary bed',[6.91,8.93,4.88],[5.03,6.54]],
 ['1  ·  Bedroom 2',[4.97,18.59,4.88], [6.68,19.8]],
 ['1  ·  Dressing room',[1.27,7.805,4.9],[2.023,4.445]],
 ['1  ·  Bedroom 4',[1.99,12.98,4.88],[3.26,14.66]],
-['R  ·  Bedroom 5',11],['R  ·  Terrace',14],
-['R  ·  Landing',[3.16,16.51,8.18],[3.93,18.3]],['R  ·  Rear room',[6.94,18.40,8.18],[6.85,20.6]]
+['R  ·  Terrace living room',[1.432,12.53,8.2],[4.399,13.773]],['R  ·  Terrace',14],
+['R  ·  Landing',[3.16,16.51,8.18],[3.93,18.3]],['R  ·  Gaming room',[6.15,18.504,8.2],[7.587,19.534]],
+['G  ·  TV wall',[3.51,13.115,1.60],[1.62,16.46]],
+['G  ·  Corner sofa',[3.63,15.49,1.60],[1.565,12.89]],
+['G  ·  Skylit majlis',[6.344,12.32,1.60],[6.58,16.79]],
+['G  ·  Sofa view',[1.904,13.11,1.60],[1.897,16.49]],
+['G  ·  Driver entrance',[1.993,-2.655,1.48],[1.503,.14]],
+['G  ·  Driver suite',[1.762,.32,1.6],[.938,2.23]],
+['G  ·  Driver bathroom',[.561,2.831,1.6],[2.31,3.214]],
+['R  ·  Terrace sofa',[3.657,14.953,8.2],[.728,13.706]],
+['G  ·  Glass entrance',[6.841,9.81,1.6],[6.91,12.328]],
+['G  ·  Majlis TV',[6.785,13.866,1.6],[5.68,15.121]]
 ];
 const mask=masks.map(unpack),menu=$('room'),keys=new Set();
-places.forEach((r,i)=>menu.add(new Option(r[0],i)));
+const order=[0,26,27,28,1,2,3,23,25,22,30,5,24,31,6,7,4,8,9,10,11,12,13,14,15,16,17,18,29,19,20,21];
+order.forEach(i=>menu.add(new Option(places[i][0],i)));
 let nav=createNavigation(stairs,mask);furnished.nav=nav;
 const routeLines=[
  'M3.46 28.15V18.73L3.04 18.55V15.4L3.39 14.95V7.75H2.14V6.83H.72V3.87H1.96',
@@ -168,7 +210,7 @@ const clampPitch=v=>Math.max(-1.43,Math.min(1.43,v));
 // Respect the model's road, kerb, courtyard, threshold and interior datums.
 function eyeTarget(){
  if(walker.layer!==0 || walker.z>0)return walker.z+eye;
- if(layout!==originalRoom&&(y>=22||(x>=5.185&&y>=11.90&&y<=17.15)))return eye;
+ if(layout!==originalRoom&&(y>=22||(x<2.59&&y>=0&&y<=3.87)||(x>=5.185&&y>=11.90&&y<=17.15)))return eye;
  if(y< -1.82)return eye-.20;
  if(y< -1.645)return eye-.07;
  if(y<0)return eye-.065;
@@ -184,19 +226,22 @@ function syncPosition(){
   floor=level;$('route').setAttribute('d',routeLines[level]);
   $('ref').setAttribute('href','maps/level'+floor+'.svg');
  }
+ const previous=lights.active;
  lights.locate(x,y,floor,walker.layer);
- const label=layout!==originalRoom&&walker.layer===0&&[2,10,29,30,31].includes(lights.active)?zones[lights.active-1][1]:nav.guidance(walker);
+ if(lights.active!==previous)media.sync();
+ measures.update();
+ const label=layout!==originalRoom&&[2,10,23,27,29,30,31].includes(lights.active)?zones[lights.active-1][1]:nav.guidance(walker);
  $('studyMap').style.display=floor===0&&layout!==originalRoom?'':'none';
  if($('location').textContent!==houseLanguage.t(label))$('location').textContent=label;
 }
 function start(){
  
  if(menu.value==='jump')menu.value=lastStart;
- lastStart=+menu.value;
+ lastStart=+menu.value;seated=lastStart===25&&layout===furnished;
  let [,k,t]=places[lastStart],p=k;
  if(typeof k==='number')[p,t]=Object.values(cams)[k-1];
  [x,y,h]=p;origin=[x,y];walker=nav.at(x,y,Math.floor(h/stairs.H));h=eyeTarget();keys.clear();
- syncPosition();yaw=Math.atan2(t[0]-x,t[1]-y);pitch=({3:-.212,5:.006,6:-.042,7:.068,8:-.08,9:-.092,10:-.384,11:.32,16:-.10})[lastStart]||0;dirty=true;
+ syncPosition();yaw=Math.atan2(t[0]-x,t[1]-y);pitch=({3:-.212,5:.006,6:-.042,7:.068,8:-.08,9:-.193,10:-.576,11:.39,16:-.10,22:-.15,23:-.252,24:-.221,25:.012,26:-.086,27:-.386,28:-.483,21:-.108,18:-.201,29:-.215,30:-.048,31:-.343})[lastStart]||0;dirty=true;
 }
 function fit(){
  const width=document.documentElement.clientWidth,height=Math.max(100,innerHeight-124);
@@ -236,6 +281,7 @@ function applyView(){
 }
 $('lightMenu').onclick=()=>{settings(false);lights.open($('lightPanel').hidden)};
 function settings(show){
+ $('settings').classList.remove('adjusting');
  if(show){lights.open(false);}
  $('settings').hidden=!show;$('view').setAttribute('aria-expanded',String(show));
  if(show)keys.clear();else document.activeElement?.blur();
@@ -255,7 +301,7 @@ function loadLayoutFile(path){
 }
 async function bareLayout(){
  // Independent light maps remove all furniture shadows, including at night.
- await Promise.all([loadLayoutFile('walk/empty-0.js?v=fead7090487b'),loadLayoutFile('walk/empty-1.js?v=fead7090487b'),loadLayoutFile('walk/empty-2.js?v=fead7090487b'),loadLayoutFile('walk/empty-3.js?v=fead7090487b'),loadLayoutFile('walk/empty-4.js?v=fead7090487b')]);await loadLayoutFile('walk/empty.js?v=fead7090487b');await loadLayoutFile('walk/empty-navigation.js?v=fead7090487b');
+ await Promise.all([loadLayoutFile('walk/empty-0.js?v=83c8ca80801f'),loadLayoutFile('walk/empty-1.js?v=83c8ca80801f'),loadLayoutFile('walk/empty-2.js?v=83c8ca80801f'),loadLayoutFile('walk/empty-3.js?v=83c8ca80801f')]);await loadLayoutFile('walk/empty.js?v=83c8ca80801f');await loadLayoutFile('walk/empty-navigation.js?v=83c8ca80801f');
  const data=window.emptyWalk;
  const temp=new THREE.Group();
  let illuminate;
@@ -273,7 +319,7 @@ function safePosition(next,state){
  return null;
 }
 async function originalLayout(){
- await Promise.all([loadLayoutFile('walk/original-0.js?v=fead7090487b'),loadLayoutFile('walk/original-1.js?v=fead7090487b'),loadLayoutFile('walk/original-2.js?v=fead7090487b'),loadLayoutFile('walk/original-3.js?v=fead7090487b'),loadLayoutFile('walk/original-4.js?v=fead7090487b'),loadLayoutFile('walk/original-5.js?v=fead7090487b')]);await loadLayoutFile('walk/original.js?v=fead7090487b');
+ await Promise.all([loadLayoutFile('walk/original-0.js?v=83c8ca80801f'),loadLayoutFile('walk/original-1.js?v=83c8ca80801f'),loadLayoutFile('walk/original-2.js?v=83c8ca80801f'),loadLayoutFile('walk/original-3.js?v=83c8ca80801f'),loadLayoutFile('walk/original-4.js?v=83c8ca80801f'),loadLayoutFile('walk/original-5.js?v=83c8ca80801f')]);await loadLayoutFile('walk/original.js?v=83c8ca80801f');
  const temp=new THREE.Group(),data=window.previousLayout;
  let illuminate;
  await new Promise(resolve=>{illuminate=installInterior(temp,power,tint,resolve,data)});
@@ -301,7 +347,7 @@ async function changeLayout(which){
   for(const o of layout.objects)scene.remove(o);
   for(const o of next.objects)scene.add(o);
   layout=next;
-  illuminate=next.illuminate;nav=next.nav;walker=pose;syncPosition();
+  seated=false;media.sync();illuminate=next.illuminate;nav=next.nav;walker=pose;syncPosition();
   if(next!==emptyRoom)lastFurnished=next;
   oldButton.setAttribute('aria-pressed',String(layout===originalRoom));
   newButton.setAttribute('aria-pressed',String(layout===furnished));
@@ -314,9 +360,12 @@ async function changeLayout(which){
 function toggleFurniture(){return changeLayout(layout!==emptyRoom?'empty':lastFurnished===furnished?'new':'old')}
 oldButton.onclick=()=>changeLayout('old');newButton.onclick=()=>changeLayout('new');
 furnitureButton.onclick=toggleFurniture;
+const media=installMedia(),measures=installMeasures();let seated=false;
 const doorsUI=installDoors(),drawMirror=installMirror();
+const privacy=installPrivacy();
 const openAt=new URLSearchParams(location.search);
-menu.value=openAt.has('street')?'0':({entry:'5',wall:'6',window:'7',lobby:'8',bed:'9',bath:'10',store:'11',dress:'16'})[openAt.get('room')]||'0';
+if(openAt.get('divider')==='open')doorsUI.doors[0].goal=doorsUI.doors[0].value=1;
+menu.value=openAt.has('street')?'0':({entry:'5',wall:'6',window:'7',lobby:'8',bed:'9',bath:'10',store:'11',dress:'16',tv:'22',sofa:'23',majlis:'24',seated:'25',driverDoor:'26',driver:'27',driverBath:'28',gaming:'21',living5:'18',sofa5:'29',glass:'30',majlisTV:'31'})[openAt.get('room')]||'0';
 applyView();start();addEventListener('resize',fit);
 addEventListener('houselanguage',()=>{dirty=true});
 let drag=null;
@@ -367,12 +416,13 @@ function free(u,v){return nav.clear(walker.layer,u,v)}
 let prev=performance.now();
 function tick(now){
  const dt=Math.min(.04,(now-prev)/1000);prev=now;
- doorsUI.tick(dt);
+ doorsUI.tick(dt);privacy.tick(dt);
  const vertical=+keys.has('w')-keys.has('s');
  if(vertical){pitch=clampPitch(pitch+vertical*dt*1.05);dirty=true}
  const f=+keys.has('arrowup')-keys.has('arrowdown'),r=+keys.has('d')-keys.has('a'),turn=+keys.has('arrowright')-keys.has('arrowleft');
  if(turn){yaw+=turn*dt*1.65;dirty=true}
  if(f||r){
+ seated=false;
  
  const fast=keys.has('ShiftLeft')||keys.has('ShiftRight')||keys.has('Shift');
  const distance=dt*(walker.layer>=3?.91:1.18)*walkSpeed*(fast?2:1);
@@ -397,7 +447,7 @@ function tick(now){
   dirty=true;
  }
  
- if(dirty && lightReady){camera.position.set(x,h,-y);camera.rotation.set(pitch,-yaw,0,'YXZ');illuminate(x,y,h,blend);
+ if(dirty && lightReady){if(seated&&menu.value==="25")camera.position.set(1.904,1.17,-12.534);else camera.position.set(x,h,-y);camera.rotation.set(pitch,-yaw,0,'YXZ');measures.draw();illuminate(x,y,h,blend);
  $('plan').setAttribute('viewBox',y<0?'0 0 8 31':'0 0 8 25');
  $('marker').setAttribute('transform','translate('+x+' '+(25-y)+') rotate('+(yaw*180/Math.PI)+')');
  drawMirror();renderer.render(scene,camera);dirty=false;$('fallback').hidden=true}

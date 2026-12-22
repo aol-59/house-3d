@@ -97,7 +97,11 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  #endif
  void main(){
   electricValue=powered(circuit);
-  surfaceUV=uv;P=position;N=normal;lm=litUV;lightValue=mix(bounced,afterDark,night);
+  surfaceUV=uv;P=position;N=normal;
+  #ifdef STAND
+  P=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;
+  #endif
+  lm=litUV;lightValue=mix(bounced,afterDark,night);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`;
  const frag=electric+`
@@ -253,7 +257,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    #ifdef LOWTABLE
     if(world.z>.431){
      vec2 edge=max(abs(world.xy-vec2(2.249,14.069))-vec2(.137,.103),vec2(0.));
-     float foot=distance(world.xy,vec2(2.28,14.538));
+     float foot=distance(world.xy,${glowPoints.some(l=>l.at(-1)===31)?"vec2(2.54,14.376)":"vec2(2.28,14.538)"});
      c*=1.-.54*exp(-29.*length(edge))-.50*(1.-smoothstep(.026,.107,foot));
     }
    #endif
@@ -271,11 +275,27 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   float opacity=1.;
   #ifdef GLASS
    c=env*.82+spec*.30;opacity=.055+.54*fr;
+   #ifdef GLAZED_DOOR
+    float strip=pow(max(0.,dot(refl,normalize(vec3(.35,.30,.89)))),38.);
+    c=env*vec3(.70,.85,.89)+spec*.28+strip*mix(.46,.12,night);
+    opacity=.085+.48*fr+.06*strip;
+   #endif
+   if(world.x>5.97 && world.y>11.91 && world.y<12.02 && world.z<3.){
+    float reflection=pow(max(0.,dot(refl,normalize(vec3(.29,.51,sign(refl.z))))),19.);
+    float band=1.-smoothstep(.002,.004,min(abs(world.z-1.01),abs(world.z-1.055)));
+    float mark=band*(1.-smoothstep(.38,.44,abs(fract(world.x*22.)-.5)));
+    c+=vec3(.15,.24,.28)*(.5+reflection)*mix(1.,.23,night);
+    c=mix(c,vec3(.64,.63,.54),mark);
+    opacity=clamp(.108+.45*fr+.113*reflection+.36*mark,0.,.85);
+   }
   #endif
   #ifdef LAMP
    c=mix(pigment*(.075+.23*E),pigment*mix(vec3(4.6,4.15,3.2),vec3(4.2,2.5,1.25),night),fixture);
   #endif
-  gl_FragColor=vec4(softFilm(c*exposure),opacity);
+  #ifdef ACCENT_LIGHT
+    c+=fixture*pigment*3.6;
+   #endif
+   gl_FragColor=vec4(softFilm(c*exposure),opacity);
   #include <colorspace_fragment>
  }`;
  const exposure={value:1},sources=[];
@@ -301,7 +321,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   g.setIndex(new THREE.BufferAttribute(count>65535?new Uint32Array(buffer):new Uint16Array(buffer),1));
   let defines={};for(let k in kinds)if(kinds[k].includes(name))defines[k]=1;
   if(name.startsWith('door/')){
-   const finish=name.split('/')[2];defines=finish==='lime'?{PLASTER:1}:finish==='nut'?{NUT:1}:{OAK:1};
+   const finish=name.split('/')[2];defines=finish==='glass'?{GLASS:1,GLAZED_DOOR:1}:finish==='bronze'?{METAL:1}:finish==='lime'?{PLASTER:1}:finish==='nut'?{NUT:1}:{OAK:1};
   }
   if(name.startsWith('Olive leaves'))defines.LEAF=1;
   if(name==='Aged olive wood')defines.NUT=1;
@@ -314,8 +334,11 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   }
   const uniforms={fixture,switches,colors:{value:tint},circuitTex:{value:circuits},night,nightMap:{value:nightTex},lightmap:{value:lightTex},noise:{value:noise},pigment:{value:new THREE.Color(...col)},exposure};
   if(name.startsWith('lr/')){
-   defines.PILOT=1;
-   const tag=name.slice(3).replace(/@$/,'');
+   defines.PILOT=1;if(name.includes('|'))defines.STAND=1;
+   const tag=name==='lr/Screen walnut'?'Smoked walnut':name.slice(3).split('|')[0].replace(/@$/,'');
+   if(tag==='Ice LED'||tag==='Iris LED'||tag==='Terrace opal'){
+    defines.ACCENT_LIGHT=1;sources.push([tag==='Terrace opal'?23:27,v=>fixture.value=v]);
+   }
    if(tag==='Flat weave')defines.UNDERLAY=1;
    if(tag==='coffee_table_round_01')defines.LOWTABLE=1;
    if(surfaceData){
@@ -330,12 +353,12 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
     if(key==='natural_walnut_veneer')defines.GRAIN=1;
     else if(!surfaceData||key==='throw_pillows_01')defines.TEXTILE=1;
    }else if(tag.startsWith('Olive leaves'))defines.LEAF=1;
-   else if(tag==='Burnished bronze')defines.METAL=1;
+   else if(['Madder wool','Indigo wool','Ecru wool','Ochre wool'].includes(tag))defines.FABRIC=1;else if(['Burnished bronze','Dallah brass','Media charcoal','TV glass'].includes(tag))defines.METAL=1;
    else if(tag==='Warm shade'||tag==='Opal glass'){
     defines.READING=1;sources.push([7,v=>fixture.value=v]);
    }else defines.PLASTER=1;
   }
-  const m=new THREE.ShaderMaterial({defines,uniforms,vertexShader:vert,fragmentShader:frag,side:THREE.DoubleSide,transparent:name==='glass',depthWrite:name!=='glass'});
+  const m=new THREE.ShaderMaterial({defines,uniforms,vertexShader:vert,fragmentShader:frag,side:THREE.DoubleSide,transparent:!!defines.GLASS,depthWrite:!defines.GLASS});
   const obj=new THREE.Mesh(g,m);obj.name=name;scene.add(obj);
  }
  // Small halos stay depth tested, so light fittings disappear behind walls.

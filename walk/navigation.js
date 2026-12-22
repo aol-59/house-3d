@@ -60,7 +60,7 @@ function createNavigation(stairs, masks) {
    return 'Ground floor · Stairs at rear left';
   }
   if(s.layer===1)return s.y>15?'First floor · Left flight up, right flight down':'First floor';
-  return s.y<11.65?'Roof terrace':s.y>15.8?'Roof floor · Through bedroom 5 to terrace':'Bedroom 5 · Terrace ahead';
+  return s.y<11.65?'Roof terrace':s.y>15.8?'Roof floor · Through living room to terrace':'Terrace living room · Terrace ahead';
  }
  return {at,advance,clear,guidance};
 }
