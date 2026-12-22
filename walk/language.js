@@ -1,0 +1,227 @@
+// Translate the presentation layer only. Model identifiers, room matching and saved settings stay stable.
+const houseLanguage=(()=>{
+ const dictionary=new Map();
+ function pairs(lines){
+  for(const line of lines.trim().split('\n')){
+   const [en,ar]=line.split('|');
+   if(!ar)throw Error('Missing translation: '+en);
+   dictionary.set(en,ar);
+  }
+ }
+ pairs(`
+Walk mode|التجول
+House tour|جولة بالصور
+Choose floor and starting point|اختر الدور ونقطة البداية
+Jump to room…|انتقل إلى غرفة…
+Rendered tour ↗|جولة بالصور ↗
+Rendered tour|جولة بالصور
+House lighting|إضاءة المنزل
+Day|نهار
+Night|ليل
+N to switch|للتبديل اضغط N
+View|العرض
+View settings|إعدادات العرض
+Hide furniture|إخفاء الأثاث
+Show furniture|إظهار الأثاث
+Preparing view…|جارٍ تجهيز العرض…
+Move into the aisle and try again|انتقل إلى الممر وحاول مجددًا
+Retry loading furniture view|أعد تحميل الأثاث
+Walking speed|سرعة المشي
+Eye height|ارتفاع العين
+Field of view|مجال الرؤية
+Set eye height to the distance from the floor to your eyes. The angle spans the longer screen edge.|اضبط ارتفاع العين حسب المسافة بين الأرض وعينيك. تُقاس زاوية الرؤية على الضلع الأطول للشاشة.
+change walking speed|تغيير سرعة المشي
+hold for double speed|اضغط مطولًا لمضاعفة السرعة
+show or hide furniture|إظهار الأثاث أو إخفاؤه
+switch current lights|تبديل إضاءة المكان
+switch day / night|التبديل بين النهار والليل
+look up / down|النظر لأعلى أو لأسفل
+level gaze|تسوية النظر
+walk|المشي
+turn|الدوران
+sidestep|الحركة الجانبية
+Defaults|الإعدادات الأصلية
+Done|تم
+Ground|الأرضي
+First|الأول
+Roof|السطح
+All rooms|الغرف
+Light controls|التحكم بالإضاءة
+Room lights|إضاءة الغرف
+Close light controls|إغلاق الإضاءة
+All on|تشغيل الكل
+All off|إطفاء الكل
+L switches the light where you stand.|اضغط L لتبديل الإضاءة في موقعك.
+Left|يسار
+Right|يمين
+Forward|للأمام
+Back|للخلف
+Reset|إعادة
+Route|المسار
+W / S tilt|W / S للنظر
+R level|R للتسوية
+Shift faster|Shift للتسريع
+↑ ↓ walk|↑ ↓ للمشي
+← → turn|← → للدوران
+A / D sidestep|A / D للتحرك جانبًا
+Drag to look around|اسحب لتغيير اتجاه النظر
++ / − speed|+ / − السرعة
++ / − speed ·|+ / − السرعة ·
+Loading the model. This view needs WebGL.|جارٍ تحميل المنزل. يتطلب العرض دعم WebGL.
+Open the rendered tour|افتح جولة الصور
+Hold an arrow to walk. Drag the scene to look around.|اضغط مطولًا على سهم للمشي واسحب المشهد لتغيير اتجاه النظر.
+On|تعمل
+Off|مطفأة
+Here|هنا
+Street entrance|مدخل الشارع
+Guest entrance|مدخل الضيوف
+Family entrance|مدخل العائلة
+Primary entry|مدخل الغرفة الرئيسية
+Primary bed|السرير الرئيسي
+Landing|بسطة الدرج
+Gate & forecourt|البوابة والحوش
+Side court|الحوش الجانبي
+Majlis|المجلس
+Guest WC|دورة مياه الضيوف
+Guest wash|مغاسل الضيوف
+Dining|غرفة الطعام
+Family living|صالة العائلة
+Kitchen|المطبخ
+Rear WC|دورة المياه الخلفية
+Rear garden|الحديقة الخلفية
+Stairs|الدرج
+Ground hall|ممر الدور الأرضي
+Primary bedroom|غرفة النوم الرئيسية
+Primary bath|حمام الغرفة الرئيسية
+Shared bath|الحمام المشترك
+Bedroom 2 bath|حمام غرفة النوم 2
+First floor hall|ممر الدور الأول
+Lounge|الصالة
+Roof terrace|جلسة السطح
+Landing bath|حمام بسطة الدرج
+Laundry|غرفة الغسيل
+Compact bath|الحمام الصغير
+Rear room|الغرفة الخلفية
+Roof landing|بسطة السطح
+Half landing|بسطة منتصف الدرج
+Turn around the railing|التف حول الدرابزين
+Ground ↔ First|الأرضي ↔ الأول
+First ↔ Roof|الأول ↔ السطح
+Turn toward the rear wall|اتجه نحو الجدار الخلفي
+Enter the steps from the side|ادخل الدرج من الجانب
+Stairs at rear left|الدرج في الخلف يسارًا
+Left flight up, right flight down|اصعد من اليسار وانزل من اليمين
+Through bedroom 5 to terrace|اعبر غرفة النوم 5 للوصول إلى الجلسة
+Terrace ahead|جلسة السطح أمامك
+Ground floor|الدور الأرضي
+First floor|الدور الأول
+Roof floor|دور السطح
+Upper roof|السطح العلوي
+Walk in 3D ↗|تجول داخل المنزل ↗
+Previous|السابق
+Next|التالي
+Open the image for full resolution|افتح الصورة بالدقة الكاملة
+All heights provisional|الارتفاعات تقديرية
+Choose view|اختر المشهد
+Orthographic|إسقاط متعامد
+Street at bottom|الشارع في الأسفل
+Rear at top|الخلف في الأعلى
+Exploded view|توزيع الأدوار
+The frontage|الواجهة الأمامية
+Along the row|امتداد الشارع
+Lounge to passage|من الصالة إلى الممر
+Primary doorway|باب الغرفة الرئيسية
+Past the recess|بعد المدخل
+Open terrace|جلسة السطح المفتوحة
+`);
+ const captions=[
+ 'يبدأ مسار الضيوف من الواجهة. اتبع الممر المرصوف يمينًا للوصول إلى مدخل العائلة المستقل.',
+ 'تبرز غرفة النوم 3 باتجاه الشارع. يربط الممر الأيسر الصالة بالغرفتين الأماميتين.',
+ 'تطل غرفة النوم 5 على الجلسة المفتوحة. تصل إلى الغرفة الخلفية الصغيرة عبر غرفة الغسيل، واستخدامها غير محدد.',
+ 'يغطي السقف العلوي الغرف الخلفية المغلقة فقط. زادت المسافات بين الأدوار لتوضيح التوزيع.',
+ 'بوابة المشاة يسار بوابة السيارة. النوافذ الضيقة لغرفة النوم 3 وغرفة النوم الرئيسية.',
+ 'واجهات الجيران والألوان والبروزات وأشجار الشارع تقريبية.',
+ 'من المجلس ترى الصالة العائلية خلف طاولة الطعام. يقع الدرج في الخلف يسارًا.',
+ 'يظهر الدرج أولًا. الباب المقابل لدورة المياه الخلفية. انعطف يمينًا قبله مباشرة لدخول المطبخ.',
+ 'المشهد من داخل المطبخ عند المدخل. الطريق إلى باب الحديقة مفتوح والحوض على يساره.',
+ 'عند النظر باتجاه الشارع تظهر غرفة النوم 4 والحمام المشترك يسارًا، وغرفة النوم 3 أمامك.',
+ 'يفتح الباب على مدخل قصير. يحجب الجدار الجانبي جزءًا من السرير عند الدخول.',
+ 'بعد خطوة من المدخل تظهر مساحة النوم كاملة. تطل النافذة على الشارع.',
+ 'تُظهر هذه الزاوية مسند السرير والطاولتين الجانبيتين. أبعاد السرير المقترح 1.80 × 2.00 م.',
+ 'تطل الفتحة AD5 على الجلسة. يظهر الزجاج في النموذج وتبقى طريقة الفتح بحاجة إلى تأكيد.',
+ 'تقع المقاعد المنفصلة يمينًا. تأكد من الحافة المتدرجة والميول والمصارف قبل قياس البلاط.'
+ ];
+ function translate(s){
+  const t=s.trim().replace(/\s+/g,' ');
+  if(dictionary.has(t))return dictionary.get(t);
+  if(!/[a-z]/i.test(t))return t;
+  if(/^\d{2} [A-Z][a-z]/.test(t))return t.slice(0,2)+' · '+translate(t.slice(3));
+  if(/^[G1R] · /.test(t))return ({G:'الأرضي',1:'الأول',R:'السطح'})[t[0]]+' · '+translate(t.slice(4));
+  if(/^X [0-9]/.test(t)&&t.includes(' / Y ')&&!t.includes(' · '))return '\u2066'+t.replace(/ m$/,' م')+'\u2069';
+  for(const sep of [' · ',' • ',' / '])if(t.includes(sep))return t.split(sep).map(translate).join(sep);
+  if(/^(Switch )?.+ lights?$/.test(t))return (t.startsWith('Switch ')?'تبديل إضاءة ':'إضاءة ')+translate(t.replace(/^Switch /,'').replace(/ lights?$/,''));
+  return t.replace(/^Bedroom (\d+)$/,'غرفة النوم $1').replace(/^Walking speed (.+)/,'سرعة المشي $1')
+   .replace(/ normal speed$/,' السرعة العادية').replace(/^(\d+) of (\d+) on$/,'المضاء $1 من $2')
+   .replace(/^Eye height /,'ارتفاع العين ').replace(/ m high$/,' م ارتفاعًا').replace(/ mm$/,' مم').replace(/ m$/,' م')
+;
+ }
+ const root=document.documentElement,query=new URLSearchParams(location.search);
+ let saved;
+ try{saved=localStorage.getItem('b03.language')}catch{}
+ let language=query.get('lang')||root.dataset.start||saved||(navigator.language.startsWith('ar')?'ar':'en');
+ const values=new WeakMap(),attrs=['aria-label','title','alt','aria-valuetext'];
+ function localize(node,key,raw){
+  if(!raw||!raw.trim())return;
+  const memo=values.get(node)||{};
+  const last=memo[key],source=last?.rendered===raw?last.source:raw;
+  if(!last&&!/[A-Za-z]/.test(source))return;
+  const rendered=language==='ar'?source.replace(/\S[\s\S]*\S|\S/,translate):source;
+  memo[key]={source,rendered};values.set(node,memo);
+  if(rendered===raw)return;
+  if(key==='text')node.data=rendered;else node.setAttribute(key,rendered);
+ }
+ function visit(n){
+  if(n.nodeType===3){if(!n.parentElement?.matches('script,style,[data-language]'))localize(n,'text',n.data);return}
+  if(n.nodeType!==1||n.matches('style,script,svg,[data-language],noscript'))return;
+  for(const a of attrs)if(n.hasAttribute(a))localize(n,a,n.getAttribute(a));
+  for(const child of n.childNodes)visit(child);
+ }
+ const changes=new MutationObserver(records=>{
+  if(language!=='ar')return;
+  for(const m of records){
+   if(m.type==='attributes')localize(m.target,m.attributeName,m.target.getAttribute(m.attributeName));
+   else if(m.type==='characterData')visit(m.target);
+   else for(const n of m.addedNodes)visit(n);
+  }
+ });
+ function select(lang,remember=false){
+  language=lang==='ar'?'ar':'en';
+  const ar=language==='ar';
+  changes.disconnect();
+  root.lang=language;root.dir=ar?'rtl':'ltr';
+  if(remember){
+   try{localStorage.setItem('b03.language',language)}catch{}
+   if(location.protocol!=='file:'){
+    const u=new URL(location.href);u.searchParams.set('lang',language);history.replaceState(null,'',u);
+   }
+  }
+  for(const b of document.querySelectorAll('[data-language]')){
+   b.textContent=ar?'English':'العربية';b.lang=ar?'en':'ar';b.dir=ar?'ltr':'rtl';
+   b.onclick=()=>select(ar?'en':'ar',true);
+  }
+  for(const a of document.querySelectorAll('a[href]')){
+   const url=new URL(a.href);
+   if(/\/(Tour|index)\.html$/i.test(url.pathname)){
+    url.searchParams.set('lang',language);
+    a.setAttribute('href',url.pathname.split('/').pop()+url.search+url.hash);
+   }
+  }
+  visit(root);
+  if(ar)changes.observe(root,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:attrs});
+  dispatchEvent(new CustomEvent('houselanguage'));
+ }
+ root.dir=language==='ar'?'rtl':'ltr';root.lang=language;
+ addEventListener('DOMContentLoaded',()=>select(language));
+ return {get arabic(){return language==='ar'},t:s=>language==='ar'?translate(s):s,
+  tour:items=>items.forEach((v,i)=>dictionary.set(v.t,captions[i]))};
+})();

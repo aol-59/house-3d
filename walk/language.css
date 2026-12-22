@@ -1,0 +1,102 @@
+/* The floor plan and physical movement controls keep world-space left and right. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+[data-language]{font:600 14px system-ui;white-space:nowrap;padding:8px 10px}
+html[dir=rtl] :is(#level,#count){letter-spacing:normal}
+html[dir=rtl] #settings{left:14px;right:auto}
+html[dir=rtl] :is(#settings input,#settings output){direction:ltr}
+body:has(#room){overscroll-behavior:none}
+main canvas{max-width:100%;-webkit-touch-callout:none}
+#settings{overscroll-behavior:contain}
+#settings a{color:inherit}
+#settings .touchHelp,.mobileTour{display:none}
+#settings input{cursor:pointer}
+header nav [data-language]{color:#155951;border-color:#8caea7}
+.night header nav [data-language]{color:#ffdfab}
+footer .moveButtons{direction:ltr}
+footer .moveButtons button{min-width:40px;min-height:40px;-webkit-touch-callout:none;-webkit-user-select:none}
+@media(max-width:980px){
+ header:has(#room) strong{display:none}
+ header:has(#room){padding-inline:10px;gap:8px}
+ header nav{gap:7px}
+ #room{flex:1;max-width:270px}
+}
+@media(max-width:760px),(pointer:coarse){
+ #settings .touchHelp{display:block}
+ #settings .keyboardHelp{display:none}
+ footer .moveButtons button{min-width:44px;min-height:44px;padding:7px 9px}
+ footer .moveButtons [data-k]{font:600 19px system-ui}
+ footer:has(.moveButtons){justify-content:center}
+ footer:has(.moveButtons) span{display:none}
+ #settings input{margin:6px 0 13px;height:28px;touch-action:pan-y}
+}
+@media(max-width:760px){
+ #lighting span{display:none}
+ header:has(#room){gap:5px;padding:0 7px}
+ header nav{gap:5px}
+ header nav a{display:none}
+ #settings .mobileTour{display:block;text-align:center;padding:6px 0 13px}
+ #lighting button{padding:9px}
+ #room{max-width:none;padding:9px 3px}
+ #view,header nav [data-language]{padding:9px 7px;min-height:39px}
+ #lightBar{left:7px}
+ #lightState{display:none}
+ #currentLight{max-width:24vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #lightBar #here{gap:4px}
+ #lightPanel .actions button{padding:8px 6px}
+ #headerTour{gap:6px;padding:0 8px}
+ #headerTour a{font-size:12px}
+ #headerTour [data-language]{padding:7px}
+}
+@media(max-width:410px){
+ #room{font-size:14px}
+ #lighting button{padding:8px 6px}
+ header nav [data-language],#view{font-size:13px;padding:8px 6px}
+}
+@media(max-width:360px){
+ #currentLight{max-width:19vw}
+ footer .moveButtons{gap:3px}
+ footer .moveButtons button{min-width:42px;padding-inline:6px}
+ #settings{padding:13px}
+}
+@media(max-height:500px){
+ #roomLights{flex-shrink:0}
+ #location{display:none}
+}
+@media(max-width:760px){
+ #lightBar{max-width:calc(100vw - 155px);box-sizing:border-box}
+ #lightBar #here{min-width:0}
+ #lightBar #here svg{flex-shrink:0}
+ #lightBar #currentLight{max-width:none;white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+ #lightMenu{flex:none}
+ #roomLights button{min-height:44px}
+ #roomLights i{flex:none}
+ #settings .touchHelp{background:#728e7b1f;border-radius:8px;padding:10px}
+}
+@media(max-width:410px){#lightBar{max-width:calc(100vw - 130px)}}
+
+
+
+
+@media(max-width:360px){
+ #room{font-size:12px;padding-inline:1px}
+ header nav [data-language],#view{padding-inline:4px}
+ #lighting button{padding-inline:4px}
+}
+html[dir=rtl] #lightPanel h2,html[dir=rtl] aside h1{font-family:system-ui;line-height:1.4}
+html[dir=rtl] #roomLights button{text-align:right}
+html[dir=rtl] #roomLights small{margin-right:0;margin-left:auto}
+html[dir=rtl] #roomLights i{direction:ltr}
+#room{min-width:0}
+#fallback{z-index:8;max-width:min(330px,74vw);border-radius:14px;box-shadow:0 6px 22px #0002;left:50%;top:45%;transform:translate(-50%,-50%)}
+#plan{top:76px}
+#lightBar{max-width:calc(100vw - 100px)}
+@media(max-width:760px){
+ #headerTour strong{display:none}
+ #lightBar{top:72px;max-width:calc(100vw - 94px)}
+ #lightBar #currentLight{max-width:39vw}
+ #plan{width:min(15vw,62px);right:10px;top:72px}
+ #lightPanel{top:128px}
+ #location{max-width:calc(100vw - 56px);font-size:12px}
+ body:has(#lightPanel:not([hidden])) #location{display:none}
+}
+@media(max-height:560px){#lightPanel{top:64px;max-height:calc(100dvh - 130px)}#plan{display:none}}

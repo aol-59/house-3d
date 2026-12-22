@@ -1,0 +1,1 @@
+const {daylight,bakedLight,nightLight,circuitMap,zones,extras,glowPoints,sconces,lantern}=JSON.parse(window.daylightParts.join(''));delete window.daylightParts;

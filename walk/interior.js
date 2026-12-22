@@ -1,0 +1,304 @@
+// Static light transport is evaluated in source coordinates (metres, Z up).
+// Geometry and light lookup coordinates come from the same evaluated Blender meshes.
+function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMap,daylight,glowPoints,sconces,lantern}){
+ function decode(s){
+  const binary=atob(s),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes;
+ }
+ const night={value:0};
+ let loaded=0;
+ function atlas(src){
+  const tex=new THREE.TextureLoader().load(src,()=>{if(++loaded===3)ready()});
+  tex.flipY=false;tex.generateMipmaps=false;tex.minFilter=tex.magFilter=THREE.LinearFilter;
+  return tex;
+ }
+ const lightTex=atlas(bakedLight),nightTex=atlas(nightLight);
+ const circuits=atlas(circuitMap);
+ circuits.minFilter=circuits.magFilter=THREE.NearestFilter;
+ const switches={value:power};
+ const sky=new THREE.Mesh(new THREE.SphereGeometry(54,32,16),new THREE.ShaderMaterial({
+  side:THREE.BackSide,depthWrite:false,uniforms:{night},
+  vertexShader:'varying vec3 dir; void main(){ dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}',
+  fragmentShader:`varying vec3 dir;uniform float night;
+  void main(){
+   vec3 n=normalize(dir);float q=smoothstep(-.1,.76,n.y);
+   vec3 c=mix(vec3(.89,.91,.91),vec3(.285,.55,.87),q);
+   c+=.18*pow(max(0.,dot(n,normalize(vec3(.76,1.29,1.1)))),8.);
+   vec3 dark=mix(vec3(.041,.055,.108),vec3(.003,.006,.026),sqrt(q));
+   dark+=vec3(.04,.017,.006)*exp(-14.*abs(n.y));
+   c=mix(c,dark,night);
+   gl_FragColor=vec4(c,1.);
+   #include <colorspace_fragment>
+  }`}));
+ sky.renderOrder=-4;sky.frustumCulled=false;scene.add(sky);
+ // Four periodic, band-limited noise channels shared by all surfaces.
+ let seed=5517;function random(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+ const size=512,field=new Uint8Array(size*size*4);
+ for(let k=0;k<4;k++){
+  let n=[8,32,128,512][k],r=new Float32Array(n*n);for(let i=0;i<r.length;i++)r[i]=random();
+  const at=(x,y)=>r[(y%n)*n+(x%n)];
+  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+   let x=i*n/size,y=j*n/size,u=Math.floor(x),v=Math.floor(y),a=x-u,b=y-v;
+   a=a*a*(3-2*a);b=b*b*(3-2*b);
+   field[(i+j*size)*4+k]=255*((1-b)*((1-a)*at(u,v)+a*at(u+1,v))+b*((1-a)*at(u,v+1)+a*at(u+1,v+1)));
+  }
+ }
+ const noise=new THREE.DataTexture(field,size,size,THREE.RGBAFormat);noise.wrapS=noise.wrapT=THREE.RepeatWrapping;
+ noise.generateMipmaps=true;noise.magFilter=THREE.LinearFilter;noise.minFilter=THREE.LinearMipmapLinearFilter;noise.anisotropy=4;noise.needsUpdate=true;
+ // Decode two 12-bit contributions. Vertex lighting is decoded before interpolation.
+ const electric=`
+ uniform float switches[32];
+ uniform vec3 colors[32];
+ vec3 energy(float word){
+  int id=int(floor(word/128.));
+  float q=mod(word,128.)/64.;
+  return colors[id]*switches[id]*q*q;
+ }
+ vec3 powered(vec3 code){
+  vec3 b=floor(code*255.+.5);
+  return energy(16.*b.x+floor(b.y/16.))+energy(256.*mod(b.y,16.)+b.z);
+ }
+ varying vec3 electricValue;
+ `;
+ const vert=electric+`
+ attribute vec2 litUV;
+ attribute vec3 bounced,afterDark,circuit;
+ uniform float night;
+ varying vec3 P,N,lightValue;
+ #if __VERSION__ >= 300
+ centroid varying vec2 lm;
+ #else
+ varying vec2 lm;
+ #endif
+ void main(){
+  electricValue=powered(circuit);
+  P=position;N=normal;lm=litUV;lightValue=mix(bounced,afterDark,night);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+ }`;
+ const frag=electric+`
+ uniform sampler2D lightmap,nightMap,circuitTex;
+ uniform float fixture;
+ uniform float night;
+ uniform sampler2D noise;
+ uniform vec3 pigment;
+ uniform float exposure;
+ varying vec3 P,N,lightValue;
+ #if __VERSION__ >= 300
+ centroid varying vec2 lm;
+ #else
+ varying vec2 lm;
+ #endif
+ // Interpolate decoded energy; packed identifiers cannot be filtered as colour.
+ vec3 sampleCircuits(vec2 uv){
+  vec2 cell=uv*4096.-.5;
+  vec2 origin=(floor(cell)+.5)/4096.;
+  vec2 f=fract(cell),stepUV=vec2(1./4096.,0.);
+  vec3 a=powered(texture2D(circuitTex,origin).rgb);
+  vec3 b=powered(texture2D(circuitTex,origin+stepUV).rgb);
+  vec3 c=powered(texture2D(circuitTex,origin+stepUV.yx).rgb);
+  vec3 d=powered(texture2D(circuitTex,origin+stepUV.xx).rgb);
+  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+ }
+ float pow5(float v){return v*v*v*v*v;}
+ 
+ vec3 softFilm(vec3 v){
+  v=max(vec3(0.),v);
+  return clamp((v*(1.75*v+.13))/(v*(1.78*v+.63)+.12),0.,1.);
+ }
+ void main(){
+  vec3 n=normalize(N);
+  if(!gl_FrontFacing)n=-n;
+  vec3 initial=n;
+  vec3 view=normalize(cameraPosition-P);
+  vec3 world=vec3(P.x,-P.z,P.y);
+  vec3 an=abs(n);
+  vec2 uv=an.y>max(an.x,an.z)?world.xy:vec2(an.x>an.z?world.y:world.x,world.z);
+  vec3 E=lm.x>0.?mix(texture2D(lightmap,lm).rgb,texture2D(nightMap,lm).rgb,night):lightValue;
+  vec3 bulb=lm.x>0.?sampleCircuits(lm):electricValue;
+  E=E*E*4.515625 + bulb*mix(vec3(.98,.748,.531),vec3(1.,.618,.335),night);
+  vec3 base=pigment;
+  float rough=.72;
+  vec4 g=texture2D(noise,uv*1.18)-.5;
+  float relief=0.;
+  #if defined(OAK) || defined(ASH) || defined(NUT)
+   #ifdef ASH
+    uv=uv.yx;
+   #endif
+   vec2 st=uv*vec2(.46,3.35);
+   st.y+=.055*g.r+.018*g.g+.013*sin(st.x*9.+g.r);
+   vec4 wood=texture2D(noise,st)-.5;
+   vec4 fine=texture2D(noise,st*vec2(1.7,2.8))-.5;
+   float rings=.5+.5*sin(107.*st.y+wood.r*8.+wood.g*2.);
+   float grain=wood.g*.24+wood.r*.22+wood.b*.16+fine.g*.14+fine.b*.17-.116*pow(rings,4.);
+   base*=1.+grain;rough=.42;relief=grain*.00042;
+  #elif defined(FABRIC)
+   vec4 f=texture2D(noise,uv*2.75)-.5;
+   vec2 w=uv*vec2(410.,325.);
+   vec2 wave=cos(w*6.28318)*clamp(1.-fwidth(w)*1.45,0.,1.);
+   float yarn=.075*wave.x+.075*wave.y+.24*f.a+.185*f.b+.09*g.g+.06*g.r;
+   #ifdef RUG
+    yarn+=.08*cos(45.*uv.x)*cos(45.*uv.y)+.10*f.g+.16*g.a;
+   #endif
+   base*=1.+yarn;rough=.88;relief=.00042*yarn;
+  #elif defined(TILE)
+   float vein=abs(g.r+.21*g.g+.075*g.b);
+   base*=1.+.064*g.r+.047*g.g+.029*g.b-.031*exp(-58.*vein);
+   rough=.31;relief=g.b*.00009;
+  #elif defined(METAL)
+   rough=.26;base*=1.+.045*g.a;
+  #elif defined(CERAMIC)
+   rough=.22;
+  #elif defined(PLASTER)
+   vec4 d=texture2D(noise,uv*1.54)-.5;
+   base*=1.+.03*g.r+.026*d.g+.055*d.b+.115*d.a;
+   relief=.00043*(d.a+d.b*.5);rough=.86;
+  #elif defined(ROCK)
+   base*=1.+.075*g.r+.09*g.g+.11*g.b+.14*g.a;relief=.0006*(g.b+g.a);rough=.62;
+  #elif defined(LEAF)
+   base*=1.+.23*g.g+.12*g.r;rough=.46;
+  #endif
+  // Screen derivatives of the metric height field perturb the shading normal.
+  vec3 dx=dFdx(P),dy=dFdy(P),sx=cross(dy,n),sy=cross(n,dx);
+  float det=dot(dx,sx);
+  vec3 grad=(dFdx(relief)*sx+dFdy(relief)*sy)*sign(det)/max(.00000002,abs(det));
+  n=normalize(n-grad/(1.+4.*length(grad)));
+  vec3 refl=reflect(-view,n);
+  float fr=pow5(1.-clamp(dot(n,view),0.,1.));
+  float up=smoothstep(-.17,.54,refl.y);
+  vec3 env=mix(vec3(.45,.355,.25),vec3(.75,.87,1.07),up);
+  env=mix(env,mix(vec3(.158,.087,.048),vec3(.057,.08,.16),up),night);
+  float gloss=1.-rough;
+  float spec=(1.-night)*pow(max(0.,dot(refl,normalize(vec3(.76,1.29,1.10)))),8.+gloss*65.);
+  float br=dot(E,vec3(.25,.60,.15));
+  float soft=dot(n-initial,vec3(.43,.55,.49));
+  vec3 c=base*E*(1.+.50*soft);
+  c+=env*gloss*(.028+.32*fr)*min(br,1.25)+spec*gloss*gloss*.105*br;
+  #ifdef FABRIC
+   c+=base*.20*fr*br;
+  #endif
+  #ifdef PORCELAIN
+   // Keep millimetre bevels from turning into black specks at grazing angles.
+   if(lm.x==0.)c=mix(c,base*mix(vec3(.62),vec3(.12,.099,.09),night),.75);
+  #endif
+  #ifdef GROUT
+   c=mix(c,pigment*mix(vec3(.78),vec3(.13,.11,.10),night),.72);
+  #endif
+  #ifdef METAL
+   float band=pow(max(0.,cos(atan(refl.x,refl.z)*4.+1.1)),12.);
+   c+=env*(.045+.28*fr)*(.3+.7*up)+spec*.34+vec3(.20,.16,.125)*band*br;
+  #endif
+  float opacity=1.;
+  #ifdef GLASS
+   c=env*.82+spec*.30;opacity=.055+.54*fr;
+  #endif
+  #ifdef LAMP
+   c=mix(pigment*(.075+.23*E),pigment*mix(vec3(4.6,4.15,3.2),vec3(4.2,2.5,1.25),night),fixture);
+  #endif
+  gl_FragColor=vec4(softFilm(c*exposure),opacity);
+  #include <colorspace_fragment>
+ }`;
+ const exposure={value:1},sources=[];
+ const kinds={GROUT:["grout"],OAK:['oak'],NUT:['nut'],ASH:['ash'],PLASTER:['lime','cream','taupe'],ROCK:['asphalt','stone','clay','soil'],TILE:['sand','quartz'],FABRIC:['linen','ivory','olive','blue','wool'],METAL:['steel','bronze','skyglass'],LAMP:['lamp'],GLASS:['glass'],CERAMIC:['white','satin'],LEAF:['leaf','moss']};
+ for(const [name,col,bytes,ib,nightBytes,controls] of daylight){
+  const raw=decode(bytes),p=new Int16Array(raw.buffer),a=new Int8Array(raw.buffer),sh=new Uint16Array(raw.buffer);
+  const count=raw.length/16,g=new THREE.BufferGeometry();
+  const pos=new Float32Array(count*3),norm=new Int8Array(count*3),ao=new Uint8Array(count*3),uv=new Uint16Array(count*2);
+  for(let j=0;j<count;j++){
+   let k=j*8,l=j*16;
+   pos[j*3]=p[k]*.001;pos[j*3+1]=p[k+2]*.001;pos[j*3+2]=-p[k+1]*.001;
+   norm[3*j]=a[l+6];norm[3*j+1]=a[l+8];norm[3*j+2]=-a[l+7];
+   for(let q=0;q<3;q++)ao[3*j+q]=raw[l+9+q];
+   uv[j*2]=sh[k+6];uv[j*2+1]=sh[k+7];
+  }
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('normal',new THREE.BufferAttribute(norm,3,true));
+  g.setAttribute('circuit',new THREE.BufferAttribute(decode(controls),3,true));
+  g.setAttribute('afterDark',new THREE.BufferAttribute(decode(nightBytes),3,true));
+  g.setAttribute('bounced',new THREE.BufferAttribute(ao,3,true));
+  g.setAttribute('litUV',new THREE.BufferAttribute(uv,2,true));
+  const buffer=decode(ib).buffer;
+  g.setIndex(new THREE.BufferAttribute(count>65535?new Uint32Array(buffer):new Uint16Array(buffer),1));
+  let defines={};for(let k in kinds)if(kinds[k].includes(name))defines[k]=1;
+  if(name.startsWith('tile'))defines={TILE:1,PORCELAIN:1};
+  if(name.startsWith('rug'))defines={FABRIC:1,RUG:1};
+  const fixture={value:1};
+  if(name.startsWith('lamp')){
+   defines.LAMP=1;
+   sources.push([Number(name.slice(4)),v=>fixture.value=v]);
+  }
+  const uniforms={fixture,switches,colors:{value:tint},circuitTex:{value:circuits},night,nightMap:{value:nightTex},lightmap:{value:lightTex},noise:{value:noise},pigment:{value:new THREE.Color(...col)},exposure};
+  const m=new THREE.ShaderMaterial({defines,uniforms,vertexShader:vert,fragmentShader:frag,side:THREE.DoubleSide,transparent:name==='glass',depthWrite:name!=='glass'});
+  const obj=new THREE.Mesh(g,m);obj.name=name;scene.add(obj);
+ }
+ // Small halos stay depth tested, so light fittings disappear behind walls.
+ const disc=new Uint8Array(128*128*4);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+  const r=((x-63.5)**2+(y-63.5)**2)/4096;
+  const i=(y*128+x)*4;
+  disc[i]=disc[i+1]=disc[i+2]=255;
+  disc[i+3]=Math.round(255*(.53*Math.exp(-22*r)+.25*Math.exp(-5*r)));
+ }
+ const halo=new THREE.DataTexture(disc,128,128);
+ halo.magFilter=THREE.LinearFilter;halo.needsUpdate=true;
+ const glow=new THREE.SpriteMaterial({map:halo,color:0xffce92,blending:THREE.AdditiveBlending,opacity:.28,depthWrite:false,transparent:true});
+ for(const [x,y,z,d,id] of glowPoints){
+  const bulb=new THREE.Sprite(glow.clone());
+  sources.push([id,(v,b)=>bulb.material.opacity=(.28+.22*b)*v]);
+  if(d===.68){
+   const lens=new THREE.Mesh(new THREE.CylinderGeometry(.086,.086,.025,20),new THREE.MeshBasicMaterial());
+   lens.position.set(x,z+.033,-y);scene.add(lens);
+   sources.push([id,v=>lens.material.color.set(v?0xffefce:0x625f59)]);
+  }
+  bulb.position.set(x,z,-y);bulb.scale.set(d,d,1);bulb.renderOrder=3;scene.add(bulb);
+ }
+ // Short bronze wall lights with a frosted centre and shielded ends.
+ const casing=new THREE.MeshBasicMaterial({color:0x55453b});
+ const diffuser=new THREE.MeshBasicMaterial({color:0xc6bdb1});
+ const glassDay=diffuser.color.clone(),glassNight=new THREE.Color(0xffe0ac);
+ const shellDay=casing.color.clone(),shellNight=new THREE.Color(0x37271f);
+ const cap=new THREE.BoxGeometry(.105,.085,.092),lens=new THREE.BoxGeometry(.10,.062,.089);
+ function fitting(id){
+  const mat=diffuser.clone(),shine=glow.clone();
+  sources.push([id,(v,b)=>{
+   mat.color.lerpColors(glassDay,glassNight,b).multiplyScalar(v?1:.24-.18*b);
+   shine.opacity=(.09+.49*b)*v;
+  }]);
+  return [mat,shine];
+ }
+ for(const [x,y,z,dx,dy,,id] of sconces){
+  const [panel,haloMat]=fitting(id);
+  const mount=new THREE.Group();mount.position.set(x,z,-y);mount.rotation.y=Math.atan2(dx,-dy);
+  for(let i=-1;i<=1;i++){
+   const part=new THREE.Mesh(i?cap:lens,i?casing:panel);
+   part.position.set(0,.073*i,.045);mount.add(part);
+  }
+  const bulb=new THREE.Sprite(haloMat);bulb.position.set(0,0,.123);
+  bulb.scale.set(.87,.87,1);bulb.renderOrder=3;mount.add(bulb);scene.add(mount);
+ }
+ // The lantern centre also supplies the point source for the night bake.
+ if(lantern){
+ const [lanternGlass,lanternGlow]=fitting(zones.findIndex(z=>z[1]==="Roof terrace")+1);
+ const lamp=new THREE.Group();lamp.position.set(lantern[0],lantern[2],-lantern[1]);
+ const barrel=new THREE.CylinderGeometry(.057,.057,.18,24);
+ lamp.add(new THREE.Mesh(barrel,lanternGlass));
+ const rim=new THREE.CylinderGeometry(.074,.074,.035,24);
+ for(const side of [-1,1]){
+  const end=new THREE.Mesh(rim,casing);end.position.y=side*.1075;lamp.add(end);
+ }
+ const handle=new THREE.Mesh(new THREE.TorusGeometry(.05,.004,6,24,Math.PI),casing);
+ handle.position.y=.124;lamp.add(handle);
+ const light=new THREE.Sprite(lanternGlow);light.scale.set(1.1,1.1,1);light.renderOrder=3;
+ lamp.add(light);scene.add(lamp);
+ }
+ return (x,y,z,blend=0)=>{
+  night.value=blend;
+  for(const [id,update] of sources)update(power[id]*Math.min(1,Math.max(tint[id*3],tint[id*3+1],tint[id*3+2])),blend);
+  casing.color.lerpColors(shellDay,shellNight,blend);
+  const front=5.32+6.36*THREE.MathUtils.smoothstep(z,5.3,7.9);
+  const court=Math.max(5.15-x,y-17.15,11.9-y);
+  const edge=Math.min(y-front,22-y,court);
+  const inside=THREE.MathUtils.smoothstep(edge,-.75,1.20);
+  exposure.value=THREE.MathUtils.lerp(.51+.79*inside,1.11+.4*inside,blend);
+ };
+}

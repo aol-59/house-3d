@@ -1,0 +1,35 @@
+#lightBar,#lightPanel{position:absolute;left:14px;z-index:2;box-shadow:0 3px 16px #0b171b30;border:1px solid #607f7933;border-radius:13px;background:#fcfbf7;color:#1d403c}
+#lightBar{top:76px;display:flex;align-items:center;padding:4px;gap:4px}
+#lightBar button,#lightPanel button{background:transparent;color:inherit;border:0;border-radius:9px;padding:9px 12px}
+#lightBar button:hover,#lightPanel button:hover{background:#779e9424}
+#lightBar #here{display:flex;align-items:center;gap:8px;font-weight:550;background:#e0ebe5}
+#here svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round}
+#lightBar #here[aria-checked=true]{background:#ffdf9c;color:#49330c}
+#lightState{font-size:12px;font-weight:400}
+#lightPanel{top:129px;width:315px;max-width:calc(100vw - 30px);max-height:calc(100dvh - 211px);overflow:auto;overscroll-behavior:contain;padding:14px;box-sizing:border-box}
+#lightPanel .bar,#roomLights button:not([hidden]){display:flex;align-items:center;gap:4px;justify-content:space-between}
+#lightPanel h2{font:22px Georgia;margin:0}
+#lightPanel #lightClose{font-size:20px;padding:3px 9px}
+#lightPanel .floors{background:#6a8d851f;border-radius:10px;padding:3px;margin:12px 0 5px}
+#lightPanel .floors button{flex:1}
+#lightPanel .floors [aria-pressed=true]{background:#24544e;color:#fff}
+#roomLights button{width:100%;min-height:39px;text-align:left;padding:7px 6px;gap:10px;border-bottom:1px solid #81979133;border-radius:0}
+#roomLights button.current{font-weight:600}
+#roomLights small{font-size:11px;opacity:.84;margin-right:auto}
+#roomLights i{width:34px;height:20px;background:#84918f;border-radius:14px;padding:3px;box-sizing:border-box}
+#roomLights i::before{display:block;content:"";background:white;width:14px;height:14px;border-radius:50%}
+#roomLights [aria-checked=true] i{background:#1b7365}
+#roomLights [aria-checked=true] i::before{transform:translateX(14px)}
+#lightPanel .actions{margin:7px 0;font-size:13px}
+#lightPanel .actions button{background:#718e861c}
+#lightPanel a{display:block;color:inherit;padding:8px 0 2px;text-underline-offset:3px}
+.night #lightPanel,.night #lightBar{background:#162431;color:#f8f3e9;border-color:#405564}
+.night #lightBar #here[aria-checked=false]{background:#2a4050;color:#f0f3f7}
+.night #roomLights [aria-checked=true] i,.night #lightPanel .floors [aria-pressed=true]{background:#ffdb9c;color:#34250e}
+.night #roomLights [aria-checked=true] i::before{background:#443516}
+@media(max-width:600px){#lightBar,#lightPanel{left:8px}#lightBar{top:72px;font-size:12px}#lightBar button{font-size:12px;padding:9px 6px}#lightBar #here{gap:4px}#lightPanel{top:122px}#currentLight{max-width:27vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}#plan{right:9px;top:129px}}
+@media(max-height:535px){#lightPanel{top:66px;max-height:calc(100dvh - 134px)}}
+#lightPanel:not([hidden]){display:flex;flex-direction:column}
+#roomLights{overflow:auto;overscroll-behavior:contain;min-height:44px;scrollbar-width:thin}
+#lightPanel .bar,#lightPanel a{flex-shrink:0}
+@media(max-height:475px){#lightPanel small,#lightPanel a{display:none}#lightPanel .floors,#lightPanel .actions{margin:2px 0}#lightPanel{padding:7px}}
