@@ -7,7 +7,7 @@ function installPrivacy(bridge){
  const automatic={privacyEntry:true,privacyFamily:true};
  const controls={privacyEntry:$('entryDrape'),privacyFamily:$('familyDrape')};
  const front=doorsUI.doors.find(d=>d.key==='entrance');
- const name=['Entrance curtains','Family room curtains'];
+ const name=['Entrance curtains','Majlis side curtains'];
  let bySchedule=false;
  function set(patch){
   if(bridge)bridge.change(patch);else Object.assign(state,patch);
@@ -82,7 +82,7 @@ function installPrivacy(bridge){
   rollers.push({i,key,panel,rail,cassette,x,y,z,width,length,roof,open:null});
  }
  for(const [id,f,x,y,w,side,sill] of [
-  [3,0,1.69,5.49,1.54,0,.85],[7,0,4.81,12.65,1.2,1,.85],[7,0,4.81,16.55,.91,1,.16],
+  [3,0,1.69,5.49,1.54,0,.85],[3,0,4.81,12.65,1.2,1,.85],[7,0,4.81,16.55,.91,1,.16],
   [13,1,1.44,4.44,1.05,0,.85],[14,1,6.92,4.74,1.05,0,.85],[17,1,4.81,13.1,1.21,1,.85],
   [18,1,7.225,17.44,.86,0,.85],[21,1,4.81,16.55,.91,1,.85],[23,2,2.50,11.94,1.82,0,.03],
   [27,2,7.225,17.44,.86,0,.85]]){
@@ -116,7 +116,7 @@ function installPrivacy(bridge){
  }
  const groups=[
   ['all','All curtains'],['majlis','Skylit majlis'],['privacyEntry','Entrance curtains'],
-  ['privacyFamily','Family room curtains'],['shade2','Majlis skylight'],['shade31','Storage skylight'],
+  ['privacyFamily','Majlis side curtains'],['shade2','Majlis skylight'],['shade31','Storage skylight'],
   ...[3,7,13,14,17,18,21,23,27].map(i=>['shade'+i,zones[i-1][1]])
  ];
  const rows=[...document.querySelectorAll('.curtainRow')];

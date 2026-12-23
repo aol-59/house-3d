@@ -39,8 +39,9 @@ function installDoors(locked=()=>false){
   if(d.goal&&space(d,walker).gap<.24){notice('Step clear of the door');return}
   d.goal=1-d.goal;d.hold=!d.goal;dirty=true;
  }
- // Only offer the three rear doors from the spaces directly adjoining them.
+ // Only offer doors from the spaces directly adjoining them.
  function adjacent(key,p){
+  if(key==='divider')return p.x<(p.y<11.80?4.30:4.85);
   if(key==='entrance')return p.x>5.94&&p.y>8&&p.y<16;
   if(key==='gamingBath')return p.x>=5.85&&p.y>=17.40;
   if(key==='driver')return p.y<=0||(p.x<2.45&&p.y<2.43);

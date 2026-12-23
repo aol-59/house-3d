@@ -254,26 +254,27 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   #ifdef PILOT
    #ifdef UNDERLAY
     // Short-range contact occlusion beneath the swivel base and looped table legs.
-    float tdist=length(world.xy-vec2(2.275,14.275));
-    float cdist=length(world.xy-vec2(2.335,15.986));
+    float tdist=length(world.xy-vec2(2.275,8.975));
+    float cdist=10.;
     c*=1.-.29*(1.-smoothstep(.14,.59,tdist))-.36*(1.-smoothstep(.18,.56,cdist));
    #endif
    #ifdef LOWTABLE
     if(world.z>.431){
-     vec2 edge=max(abs(world.xy-vec2(2.249,14.069))-vec2(.137,.103),vec2(0.));
-     float foot=distance(world.xy,${glowPoints.some(l=>l.at(-1)===31)?"vec2(2.54,14.376)":"vec2(2.28,14.538)"});
+     vec2 edge=max(abs(world.xy-vec2(2.249,8.769))-vec2(.137,.103),vec2(0.));
+     float foot=distance(world.xy,${glowPoints.some(l=>l.at(-1)===31)?"vec2(2.54,9.076)":"vec2(2.28,14.538)"});
      c*=1.-.54*exp(-29.*length(edge))-.50*(1.-smoothstep(.026,.107,foot));
     }
    #endif
    // Soft reflection of the glazed entry on polished surfaces.
-   vec3 toward=normalize(vec3(4.9,1.63,-14.52)-P);
+   vec3 toward=normalize(vec3(1.69,1.63,-5.32)-P);
    float shine=pow(max(0.,dot(refl,toward)),5.+60.*gloss);
    c+=mix(vec3(.22,.21,.198),vec3(.02,.014,.009),night)*gloss*gloss*shine;
    #ifdef LEAF
     c+=base*mix(.052,.006,night);
    #endif
    #ifdef READING
-    c+=fixture*pigment*vec3(1.8,1.04,.47);
+    float lampPower=world.y<5.195 && world.z<.5 ? switches[1] : fixture;
+    c+=lampPower*pigment*vec3(1.8,1.04,.47);
    #endif
   #endif
   float opacity=1.;
@@ -359,7 +360,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    }else if(tag.startsWith('Olive leaves'))defines.LEAF=1;
    else if(['Madder wool','Indigo wool','Ecru wool','Ochre wool'].includes(tag))defines.FABRIC=1;else if(['Burnished bronze','Dallah brass','Media charcoal','TV glass'].includes(tag))defines.METAL=1;
    else if(tag==='Warm shade'||tag==='Opal glass'){
-    defines.READING=1;sources.push([7,v=>fixture.value=v]);
+    defines.READING=1;sources.push([3,v=>fixture.value=v]);
    }else defines.PLASTER=1;
   }
   const m=new THREE.ShaderMaterial({defines,uniforms,vertexShader:vert,fragmentShader:frag,side:THREE.DoubleSide,transparent:!!defines.GLASS,depthWrite:!defines.GLASS});

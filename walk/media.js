@@ -83,7 +83,8 @@ function installMedia(){
   scene.add(mesh);screens.set(id,{mesh,on:query.get('tv')!=='off'});
   return mesh;
  }
- const display=add(7,1.831,1.029,1.897,1.217,16.490);
+ const display=add(3,1.831,1.029,1.897,1.217,11.910);
+ screens.set(6,screens.get(3));
  const pivot=new THREE.Vector3(5.55,1.09,-15.18);
  const majlis=add(2,.884,.497,pivot.x+.148,pivot.y,-pivot.z);
  const head=furnished.objects.filter(o=>o.name.endsWith('|head'));
