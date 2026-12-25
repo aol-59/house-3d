@@ -12,6 +12,12 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  const textureCache=new Map();
  function visitorTexture(src,done){
   if(typeof src==='string')return new THREE.TextureLoader().load(src,done);
+  if(src.upload){
+   const tex=new THREE.Texture();
+   // Apply the atlas filters set by installInterior before sending pixels.
+   queueMicrotask(()=>{src.upload(tex);done()});
+   return tex;
+  }
   const texture=new THREE.Texture(src);
   window.streetLoad?.track(src,texture);
   texture.needsUpdate=true;

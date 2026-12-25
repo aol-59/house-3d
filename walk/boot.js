@@ -46,7 +46,7 @@ function visitorStorage(plan){
   try{
    const cache=await caches.open('visitor-tour:'+root);
    const keys=new Set((await cache.keys()).map(req=>req.url));
-   return Object.values(plan.street).every(([,asset])=>keys.has(new URL(asset[0],root).href));
+   return Object.values(plan.street).flat().every(asset=>keys.has(new URL(asset[0],root).href));
   }catch{return false}
  }
  function save(){
@@ -90,13 +90,12 @@ const openVisitorTour=(()=>{
    document.head.append(s);
   });
  }
- // Only street arrivals use the split maps. A direct room link always
- // starts with the complete originals, as do desktop and classic loads.
+ // Direct room links and desktop visits assemble all lighting before entry.
  const packed=location.protocol!=='file:' && typeof DecompressionStream==='function' && typeof Worker==='function';
  const storage=visitorStorage(plan);
  let staged=packed && (!room || room==='street') && query.get('divider')!=='open' && !query.has('measure') && query.get('furniture')!=='off' &&
   (navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches || innerWidth<=760);
- let mapsAtStart;
+
  const finishes=Object.entries(plan.images);
 
  if(staged)setLabel('Loading the street entrance','جارٍ تحميل مدخل المنزل');
@@ -115,7 +114,15 @@ const openVisitorTour=(()=>{
    const img=new Image();
    img.decoding='async';
    img.onerror=()=>{img.onerror=fail;img.src=src};
-   img.onload=()=>{if(initial){received+=bytes;progress()}ok(img)};
+   img.onload=()=>{
+    if(initial){
+     received+=bytes;progress();
+     // Start decoding while the remaining model chunks are in flight.
+     // A browser may evict or decline this hint on a low-memory device.
+     if(img.decode)img.decode().catch(()=>{});
+    }
+    ok(img);
+   };
    img.src=src;
   });
  }
@@ -138,20 +145,64 @@ const openVisitorTour=(()=>{
    worker.postMessage(list);
   });
  }
+ // Each texel is present in exactly one lossless plane. Opaque black in
+ // the other plane is the identity for additive compositing. Keep the source
+ // orientation, 1:1 RGB and full resolution, including packed lamp weights.
+ function combine(front,rooms){
+  const w=front.naturalWidth,h=front.naturalHeight;
+  if(w!==4096||h!==4096||rooms.naturalWidth!==w||rooms.naturalHeight!==h)
+   throw Error('Incomplete lighting atlas');
+  return {src:rooms.src,upload(texture){
+   // Only one temporary surface, even on phones with a small canvas budget.
+   // Retain the compressed image sources for WebGL context restoration.
+   function send(){
+    const canvas=document.createElement('canvas');
+    canvas.width=w;canvas.height=h;
+    try{
+     const ctx=canvas.getContext('2d',{alpha:false,colorSpace:'srgb'});
+     ctx.drawImage(front,0,0);
+     ctx.globalCompositeOperation='lighter';
+     ctx.drawImage(rooms,0,0);
+     texture.image=canvas;
+     texture.needsUpdate=true;
+     renderer.initTexture(texture);
+    }catch(error){
+     if(!window.streetLoad)failed();
+     throw error;
+    }finally{
+     texture.image=front;
+     canvas.width=canvas.height=0;
+    }
+   }
+   send();
+   renderer.domElement.addEventListener('webglcontextrestored',send);
+  }};
+ }
  async function fast(){
   const saved=await storage.warm();
   if(saved){
    staged=false;
    setLabel('Opening the saved house','جارٍ فتح المنزل المحفوظ');
   }
-  // Once saved, skip the temporary street maps, even on a direct room link.
-  mapsAtStart=Object.fromEntries(Object.entries(plan.street).map(([k,v])=>[k,v[staged?0:1]]));
-  const images=[...finishes.flatMap(([,v])=>v),...Object.values(mapsAtStart)];
+  const planes=Object.entries(plan.street);
+  const images=[...finishes.flatMap(([,v])=>v),...planes.flatMap(([,v])=>staged?[v[0]]:v)];
   size=images.reduce((s,[,n])=>s+n,0)+plan.geometry.reduce((s,x)=>s+x.size,0);
   progress();
+  const mesh=geometry();
+  // Let the largest images start while the worker opens its requests.
+  planes.sort((a,b)=>b[1][0][1]-a[1][0][1]);
+  finishes.sort((a,b)=>b[1][0][1]-a[1][0][1]);
+  // Fetch the entry code in parallel, but execute it only after the data
+  // globals and renderer dependencies are installed.
+  const link=document.createElement('link');
+  link.rel='preload';link.as='script';link.href=plan.entry;document.head.append(link);
   const [daylight,maps,surfaces]=await Promise.all([
-   geometry(),
-   Promise.all(Object.entries(mapsAtStart).map(async([k,v])=>[k,await loadImage(v)])),
+   mesh,
+   Promise.all(planes.map(async([key,[a,b]])=>{
+    if(staged)return [key,await loadImage(a)];
+    const [front,rooms]=await Promise.all([loadImage(a),loadImage(b)]);
+    return [key,combine(front,rooms)];
+   })),
    Promise.all(finishes.map(async([k,v])=>[k,await Promise.all(v.map(asset=>loadImage(asset)))]))
   ]);
   return {daylight,maps:Object.fromEntries(maps),surfaces:Object.fromEntries(surfaces)};
@@ -162,6 +213,7 @@ const openVisitorTour=(()=>{
   window.tourReady=false;
   const panel=byId('roomLoad'),msg=byId('roomStatus'),retry=byId('roomRetry');
   const textures=new Map(),jobs=Object.entries(plan.street).map(([key,[,asset]])=>({key,asset}));
+  jobs.sort((a,b)=>b.asset[1]-a.asset[1]);
   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   const Arabic=()=>document.documentElement.lang==='ar';
   let finishRooms;
@@ -186,18 +238,17 @@ const openVisitorTour=(()=>{
    return job.pending;
   }
   async function install(job){
-   const image=await prepare(job);
-   if(!image){job.pending=null;throw Error('Room image unavailable')}
+   const rooms=await prepare(job);
+   if(!rooms){job.pending=null;throw Error('Room image unavailable')}
    await frame();
    const key=job.key,original=data.maps[key],texture=textures.get(original);
-   texture.image=image;
-   texture.needsUpdate=true;
-   renderer.initTexture(texture);
+   const image=combine(original,rooms);
+   image.upload(texture);
    textures.delete(original);
    data.maps[key]=image;
    if(key==='bakedLight'||key==='nightLight')window[key]=image;
    else visitorScene.circuitMap[key]=image;
-   finished+=job.asset[1];status();
+   job.pending=null;finished+=job.asset[1];status();
   }
   async function resume(){
    if(running)return;
