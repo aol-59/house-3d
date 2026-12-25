@@ -1,7 +1,6 @@
-// Local comparison. No model, journal or paired-home writes for the preview.
-function installFamily(url){
+function installFamily(){
  const t=(en,ar)=>houseLanguage.arabic?ar:en;
- const option=$('comfort'),guide=$('familyGuide'),dialog=document.createElement('dialog');
+ const guide=$('familyGuide'),dialog=document.createElement('dialog');
  dialog.id='familyPanel';dialog.setAttribute('aria-labelledby','familyTitle');document.body.append(dialog);
  const stops=[
   ['Front majlis','مجلس المدخل','88 cm coffee table','طاولة قهوة بقطر ٨٨ سم',0,3.85,7.85,1.70,9.10,.56],
@@ -47,23 +46,7 @@ function installFamily(url){
   ['Bedtime','وقت النوم',{4:16,5:16,11:25,12:15,16:18,19:18,20:15,21:15,28:12},[],[],true],
   ['Away','سفر',{1:35},[],[],true]
  ];
- let variant=null,preview=null,chosen=-1,wasFamily=false;
- async function load(){
-  if(variant)return variant;
-  option.setAttribute('aria-busy','true');labels();
-  try{
-   if(!window.familyLayout)window.familyLayout=await loadVisitorFamily(url);
-   const data=window.familyLayout,temp=new THREE.Group();
-   let illuminate;
-   await new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(Error('Family texture timeout')),120000);
-    illuminate=installInterior(temp,power,tint,()=>{clearTimeout(timeout);resolve()},data);
-   });
-   variant={objects:[...temp.children],illuminate,nav:createNavigation(stairs,data.masks.map(unpack)),
-    circuitMap:data.circuitMap,family:data.items.map(o=>({...o,parts:[]}))};
-   return variant;
-  }finally{option.removeAttribute('aria-busy');labels()}
- }
+ let preview=null,chosen=-1;
  function refresh(){
   privacy.refresh();lights.draw();media.sync();dirty=true;
  }
@@ -97,23 +80,10 @@ function installFamily(url){
   }
   chosen=n;refresh();notice(t(en,ar));
  }
- function activate(next){
-  wasFamily=!!layout.family;
-  if(wasFamily)reset();
-  furnished=next.family?next:baseline;
- }
- function sync(){
-  option.setAttribute('aria-pressed',String(!!layout.family));
-  if(layout.family||wasFamily)measures.additions([],()=>false);
-  labels();
- }
  function labels(){
-  newButton.textContent=t('Current','الحالي');
-  option.textContent=option.hasAttribute('aria-busy')?t('Preparing…','جارٍ التجهيز…'):t('Family comfort','راحة العائلة');
-  guide.title=t('Explore changes and scenes','جولة التغييرات والأوضاع');
+  guide.title=t('Family comfort · Rooms and scenes','راحة العائلة · الغرف والأوضاع');
   guide.setAttribute('aria-label',guide.title);
-  guide.innerHTML='<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M7 5h10M7 10h10M7 15h10M3 5h.2M3 10h.2M3 15h.2"/></svg><span>'+t('Explore','الجولة')+'</span>';
-  $('comparison').setAttribute('aria-label',t('Compare designs','مقارنة التصاميم'));
+  guide.innerHTML='<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M7 5h10M7 10h10M7 15h10M3 5h.2M3 10h.2M3 15h.2"/></svg><span>'+t('Family comfort','راحة العائلة')+'</span>';
  }
  function move(level,u,v,tx,ty,tz){
   clearMarker();
@@ -128,20 +98,21 @@ function installFamily(url){
   if(move(...coords))notice(t(en,ar));
  }
  async function ensure(){
-  if(!layout.family)await changeLayout('comfort');
-  return !!layout.family;
+  if(window.streetLoad)await window.streetLoad.ready;
+  if(layout===emptyRoom)await changeLayout('furnished');
+  return layout===furnished;
  }
  function show(){
   keys.clear();
   dialog.innerHTML='<div class="familyTop"><h2 id="familyTitle">'+t('Family comfort','راحة العائلة')+'</h2><button id="familyClose" aria-label="'+t('Close','إغلاق')+'">×</button></div>'+
-   '<p>'+t('Choose a view, then switch to Current to compare from the same spot.','اختر مشهدًا ثم اضغط «الحالي» للمقارنة من نفس المكان.')+'</p>'+
+   '<p>'+t('Choose a room or try a lighting scene.','اختر غرفة للجولة أو جرّب أحد أوضاع الإضاءة.')+'</p>'+
    '<div class="familyGrid">'+stops.map(([en,ar,a,b],i)=>'<button data-stop="'+i+'"><b>'+t(en,ar)+'</b><small>'+t(a,b)+'</small></button>').join('')+'</div>'+
    '<details><summary>'+t('Find sensors and stair gate locations','مواقع الحساسات وحواجز الدرج')+'</summary><div class="familyGrid">'+
    points.map(([en,ar],i)=>'<button data-point="'+i+'">'+t(en,ar)+'</button>').join('')+'</div></details>'+
    '<p class="familyNote">'+t('The three leak sensors and the terrace door contact are placement studies. Appliance sizes and connections need site checks.','مواضع حساسات التسرب الثلاثة وحساس باب السطح مقترحة. تحتاج مقاسات الأجهزة وتوصيلاتها إلى تحقق ميداني.')+'</p>'+
    '<h3>'+t('Lighting and privacy','الإضاءة والخصوصية')+'</h3><div class="familyModes">'+
    scenes.map(([en,ar],i)=>'<button data-mode="'+i+'" aria-pressed="'+(chosen===i)+'">'+t(en,ar)+'</button>').join('')+
-   '</div><p>'+t('Local previews only. Sun time stays unchanged. Leaving Family comfort restores the previous settings.','معاينة محلية بنفس توقيت الشمس. ترجع الإعدادات السابقة عند مغادرة «راحة العائلة».')+'</p>'+
+   '</div><p>'+t('Preview a scene without changing the sun time. Reset to restore your previous settings.','تتغيّر الإضاءة والستائر مع بقاء توقيت الشمس. ألغِ المعاينة لاستعادة إعداداتك.')+'</p>'+
    (preview?'<button data-mode="-1">'+t('Reset preview','إلغاء معاينة الوضع')+'</button>':'');
   dialog.showModal();dialog.scrollTop=0;
  }
@@ -153,8 +124,7 @@ function installFamily(url){
   if(b.hasAttribute('data-point'))highlight(+b.dataset.point);
   else if(b.hasAttribute('data-stop'))visit(+b.dataset.stop);else routine(+b.dataset.mode);
  };
- option.onclick=()=>layout.family?show():ensure();
  guide.onclick=show;
  addEventListener('houselanguage',labels);labels();
- return {load,activate,sync,visit,highlight,start:async()=>{if(await ensure()&&openAt.has('stop')&&stops[+openAt.get('stop')])visit(+openAt.get('stop'))}};
+ return {reset,visit,highlight,start:async()=>{if(await ensure()&&openAt.has('stop')&&stops[+openAt.get('stop')])visit(+openAt.get('stop'))}};
 }

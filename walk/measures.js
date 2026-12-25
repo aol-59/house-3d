@@ -129,7 +129,7 @@ function installMeasures(){
  }
  function positionLabels(edges,d,texts){
   const placed=[];
-  const obstacles=[label,$('plan'),$('doorAction'),$('comparison')].filter(el=>el&&el.getClientRects().length)
+  const obstacles=[label,$('plan'),$('doorAction'),$('familyGuide')].filter(el=>el&&el.getClientRects().length)
     .map(el=>el.getBoundingClientRect());
   const frame=canvas.getBoundingClientRect();
   for(const [axis,list] of edges.entries()){

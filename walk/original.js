@@ -1,1 +1,0 @@
-window.previousLayout=JSON.parse(window.originalParts.join(""));delete window.originalParts;

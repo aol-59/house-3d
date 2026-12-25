@@ -12,7 +12,7 @@ const study=createStudy(id=>tint[id*3]);const sunShadows=installSunShadows(rende
 const photo=installPhoto(renderer,camera,scene);
 const firstObject=scene.children.length;
 let illuminate=installInterior(scene,power,tint,()=>{lightReady=true;dirty=true},{bakedLight,nightLight,circuitMap,daylight,glowPoints,sconces,lantern});
-const baseline={objects:scene.children.slice(firstObject),illuminate};let furnished=baseline;
+const furnished={objects:scene.children.slice(firstObject),illuminate,family:familyItems};
 const places=[
 ['G  ·  Street entrance',[3.46,-3.15,1.48],[3.46,5.42]],
 ['G  ·  Main entrance',[3.493,5.56,1.6],[1.71,9.83]],['G  ·  Family entrance',8],['G  ·  Front majlis',[3.93,7.38,1.6],[1.16,9.52]],['G  ·  Kitchen',12],
@@ -168,7 +168,7 @@ $('done').onclick=()=>settings(false);
 $('defaults').onclick=()=>{setSpeed(1);$('eye').value=160;$('angle').value=84;applyView();pitch=0;dirty=true};
 for(const id of ['eye','angle'])$(id).oninput=applyView;
 menu.onchange=()=>{settings(false);start()};$('reset').onclick=start;
-let emptyRoom=null,originalRoom=null,layout=furnished,lastFurnished=furnished;
+let emptyRoom=null,originalRoom=null,layout=furnished;
 const furnitureButton=$('furniture');
 function loadLayoutFile(path){
  return new Promise((ok,fail)=>{
@@ -195,26 +195,18 @@ function safePosition(next,state){
  }
  return null;
 }
-async function originalLayout(){
- await Promise.all([loadLayoutFile('walk/original-0.js?v=ba8a19b627b63ecd'),loadLayoutFile('walk/original-1.js?v=a548131f91aaba75'),loadLayoutFile('walk/original-2.js?v=43112381c380d1d8'),loadLayoutFile('walk/original-3.js?v=5ba8736f35b98755'),loadLayoutFile('walk/original-4.js?v=b9c608f07f0f8b51'),loadLayoutFile('walk/original-5.js?v=8dd6f65a5ca4538f')]);await loadLayoutFile('walk/original.js?v=8e1648871b3a507e');
- const temp=new THREE.Group(),data=window.previousLayout;
- let illuminate;
- await new Promise(resolve=>{illuminate=installInterior(temp,power,tint,resolve,data)});
- return {objects:[...temp.children],illuminate,nav:createNavigation(stairs,data.masks.map(unpack))};
-}
-const oldButton=$('original'),newButton=$('proposal');
 function notice(text){
  const el=$('speedNotice');clearTimeout(noticeTimer);el.textContent=text;el.hidden=false;
  noticeTimer=setTimeout(()=>el.hidden=true,2000);
 }
 async function changeLayout(which){if(window.streetLoad)return window.streetLoad.layout(which);
  if(furnitureButton.disabled)return;
- const controls=[furnitureButton,oldButton,newButton,$('comfort'),$('familyGuide')];
+ const controls=[furnitureButton,$('familyGuide')];
  controls.forEach(el=>el.disabled=true);
  keys.clear();
  try{
-  if(which==='old'&&!originalRoom||which==='empty'&&!emptyRoom)notice('Preparing view…');
-  const next=which==='old'?(originalRoom??=await originalLayout()):which==='new'?baseline:which==='comfort'?await family.load():(emptyRoom??=await bareLayout());
+  if(which==='empty'&&!emptyRoom)notice('Preparing view…');
+  const next=which==='empty'?(emptyRoom??=await bareLayout()):furnished;
   $('speedNotice').hidden=true;
   if(layout===next)return;
 
@@ -223,21 +215,17 @@ async function changeLayout(which){if(window.streetLoad)return window.streetLoad
   if(Math.hypot(pose.x-walker.x,pose.y-walker.y)>.025)notice('Moved clear of furniture');
   for(const o of layout.objects)scene.remove(o);
   for(const o of next.objects)scene.add(o);
-  family.activate(next);
+  if(next===emptyRoom)family.reset();
   layout=next;
-  seated=seated&&(next===baseline||!!next.family);media.sync();illuminate=next.illuminate;nav=next.nav;walker=pose;syncPosition();
-  if(next!==emptyRoom)lastFurnished=next;
-  oldButton.setAttribute('aria-pressed',String(layout===originalRoom));
-  newButton.setAttribute('aria-pressed',String(layout===baseline));
-  family.sync();
+  seated=false;media.sync();illuminate=next.illuminate;nav=next.nav;walker=pose;syncPosition();
+  measures.additions([],()=>false);
   furnitureButton.setAttribute('aria-pressed',String(layout!==emptyRoom));
   furnitureButton.textContent=layout!==emptyRoom?'Hide furniture · F':'Show furniture · F';
   dirty=true;settings(false);
  }catch(error){console.error(error);notice('Retry loading furniture view')}
  finally{controls.forEach(el=>el.disabled=false)}
 }
-function toggleFurniture(){return changeLayout(layout!==emptyRoom?'empty':lastFurnished===baseline?'new':lastFurnished.family?'comfort':'old')}
-oldButton.onclick=()=>changeLayout('old');newButton.onclick=()=>changeLayout('new');
+function toggleFurniture(){return changeLayout(layout===emptyRoom?'furnished':'empty')}
 furnitureButton.onclick=toggleFurniture;
 const media=installMedia(),measures=installMeasures();let seated=false;
 const doorsUI=installDoors(),drawMirror=installMirror();
@@ -245,11 +233,11 @@ const privacy=installPrivacy();
 const openAt=new URLSearchParams(location.search);
 if(openAt.get('divider')==='open')doorsUI.doors[0].goal=doorsUI.doors[0].value=1;
 menu.value=openAt.has('street')?'0':({entry:'5',wall:'6',window:'7',lobby:'8',bed:'9',bath:'10',store:'11',dress:'16',tv:'22',sofa:'23',majlis:'24',seated:'25',driverDoor:'26',driver:'27',driverBath:'28',gaming:'21',living5:'18',sofa5:'29',glass:'30',majlisTV:'31',stair1:'32',stair2:'33',front:'1',living:'3',frontMajlis:'3',dining:'34',kitchen:'4',tree:'35'})[openAt.get('room')]||'0';
-applyView();start();sunClock=installSunClock(sunShadows);study.install();photo.label();const family=installFamily('walk/family-pack.js?v=6c5809ab3a16e07c');addEventListener('resize',fit);
+applyView();start();sunClock=installSunClock(sunShadows);study.install();photo.label();const family=installFamily();measures.additions([],()=>false);addEventListener('resize',fit);
 addEventListener('houselanguage',()=>{dirty=true});
 let drag=null;
 const initial=new URLSearchParams(location.search);
-if(initial.get('furniture')==='off')toggleFurniture();else if(initial.get('comfort')==='1')family.start();
+if(initial.get('furniture')==='off')toggleFurniture();else if(initial.has('stop'))family.start();
 canvas.onpointerdown=e=>{lights.open(false);settings(false);canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,e.pointerId]};
 canvas.onpointermove=e=>{if(!drag||drag[2]!==e.pointerId)return;yaw-=(e.clientX-drag[0])*.004;pitch=clampPitch(pitch+(e.clientY-drag[1])*.004);drag=[e.clientX,e.clientY,e.pointerId];dirty=true};
 canvas.onlostpointercapture=e=>{if(drag?.[2]===e.pointerId)drag=null};

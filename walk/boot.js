@@ -138,21 +138,6 @@ const openVisitorTour=(()=>{
    worker.postMessage(list);
   });
  }
- // Request only on a deliberate comparison. The classic path works on file: as well.
- window.loadVisitorFamily=async url=>{
-  if(!window.familyPack)await script(url);
-  const pack=window.familyPack;
-  async function legacyMeshes(){
-   await Promise.all(pack.legacy.slice(0,-1).map(script));
-   await script(pack.legacy.at(-1));return window.familyMesh;
-  }
-  const [daylight,images]=await Promise.all([
-   packed?geometry(pack.geometry).catch(legacyMeshes):legacyMeshes(),
-   Promise.all(Object.entries(pack.maps).map(async([k,v])=>[k,await loadImage(v,false)]))
-  ]);
-  const {bakedLight,nightLight,...controls}=Object.fromEntries(images);
-  return {...pack.data,daylight,bakedLight,nightLight,circuitMap:{...pack.data.circuitMap,...controls}};
- };
  async function fast(){
   const saved=await storage.warm();
   if(saved){
@@ -179,6 +164,8 @@ const openVisitorTour=(()=>{
   const textures=new Map(),jobs=Object.entries(plan.street).map(([key,[,asset]])=>({key,asset}));
   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   const Arabic=()=>document.documentElement.lang==='ar';
+  let finishRooms;
+  const ready=new Promise(done=>finishRooms=done);
   let jump=null,layoutChoice=null,finishChoice=null,running=false,error=false,started=false;
   const total=jobs.reduce((sum,j)=>sum+j.asset[1],0);
   let finished=0;
@@ -228,7 +215,7 @@ const openVisitorTour=(()=>{
    panel.hidden=true;
    removeEventListener('houselanguage',status);
    retry.onclick=null;
-   window.streetLoad=null;
+   window.streetLoad=null;finishRooms();
    window.tourReady=true;
    storage.save();
    dirty=true;
@@ -237,7 +224,7 @@ const openVisitorTour=(()=>{
   }
   retry.onclick=resume;
   addEventListener('houselanguage',status);
-  window.streetLoad={
+  window.streetLoad={ready,
    track(image,texture){if(Object.values(data.maps).includes(image))textures.set(image,texture)},
    begin(){if(!started){started=true;requestAnimationFrame(resume)}},
    queue(value){jump=value==='0'?null:value;status();return !!jump},

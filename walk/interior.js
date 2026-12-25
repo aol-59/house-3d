@@ -393,7 +393,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
     // Short-range contact occlusion beneath the swivel base and looped table legs.
     float tdist=length(world.xy-vec2(2.275,8.975));
     float cdist=10.;
-    c*=1.-.29*(1.-smoothstep(.14,${daylight===window.familyLayout?.daylight?'.47':'.59'},tdist))-.36*(1.-smoothstep(.18,.56,cdist));
+    c*=1.-.29*(1.-smoothstep(.14,${lantern?'.47':'.59'},tdist))-.36*(1.-smoothstep(.18,.56,cdist));
    #endif
    #ifdef LOWTABLE
     if(world.z>.431){
