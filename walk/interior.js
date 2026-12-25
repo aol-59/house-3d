@@ -12,7 +12,9 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  const textureCache=new Map();
  function visitorTexture(src,done){
   if(typeof src==='string')return new THREE.TextureLoader().load(src,done);
-  const texture=new THREE.Texture(src);texture.needsUpdate=true;
+  const texture=new THREE.Texture(src);
+  window.streetLoad?.track(src,texture);
+  texture.needsUpdate=true;
   queueMicrotask(done);return texture;
  }
  function loadSurface(key){

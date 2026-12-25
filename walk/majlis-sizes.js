@@ -76,7 +76,7 @@ function installFurnitureSizes(panel,refresh,spans,roomAt){
  let requested=query.get('measure')==='furniture'&&query.get('dimensions')!=='off';
  const toggle=document.createElement('button');
  toggle.id='measureFurniture';toggle.type='button';$('dimensions').after(toggle);
- function available(){return items.length>0&&layout===furnished}
+ function available(){return window.tourReady!==false&&items.length>0&&layout===furnished}
  function active(){return available()&&requested}
  function setMode(on){
   requested=on;expanded=false;

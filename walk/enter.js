@@ -109,7 +109,7 @@ function syncPosition(){
 }
 function start(){
 
- if(menu.value==='jump')menu.value=lastStart;
+ if(menu.value==='jump')menu.value=lastStart;if(window.streetLoad?.queue(menu.value))return;
  lastStart=+menu.value;seated=lastStart===25&&layout===furnished;
  let [,k,t]=places[lastStart],p=k;
  if(typeof k==='number')[p,t]=Object.values(cams)[k-1];
@@ -178,7 +178,7 @@ function loadLayoutFile(path){
 }
 async function bareLayout(){
  // Independent light maps remove all furniture shadows, including at night.
- await Promise.all([loadLayoutFile('walk/empty-0.js?v=c078eb5d18a3'),loadLayoutFile('walk/empty-1.js?v=c078eb5d18a3'),loadLayoutFile('walk/empty-2.js?v=c078eb5d18a3'),loadLayoutFile('walk/empty-3.js?v=c078eb5d18a3'),loadLayoutFile('walk/empty-4.js?v=c078eb5d18a3')]);await loadLayoutFile('walk/empty.js?v=c078eb5d18a3');await loadLayoutFile('walk/empty-navigation.js?v=c078eb5d18a3');
+ await Promise.all([loadLayoutFile('walk/empty-0.js?v=366848ec2465'),loadLayoutFile('walk/empty-1.js?v=366848ec2465'),loadLayoutFile('walk/empty-2.js?v=366848ec2465'),loadLayoutFile('walk/empty-3.js?v=366848ec2465'),loadLayoutFile('walk/empty-4.js?v=366848ec2465')]);await loadLayoutFile('walk/empty.js?v=366848ec2465');await loadLayoutFile('walk/empty-navigation.js?v=366848ec2465');
  const data=window.emptyWalk;
  const temp=new THREE.Group();
  let illuminate;
@@ -196,7 +196,7 @@ function safePosition(next,state){
  return null;
 }
 async function originalLayout(){
- await Promise.all([loadLayoutFile('walk/original-0.js?v=c078eb5d18a3'),loadLayoutFile('walk/original-1.js?v=c078eb5d18a3'),loadLayoutFile('walk/original-2.js?v=c078eb5d18a3'),loadLayoutFile('walk/original-3.js?v=c078eb5d18a3'),loadLayoutFile('walk/original-4.js?v=c078eb5d18a3'),loadLayoutFile('walk/original-5.js?v=c078eb5d18a3')]);await loadLayoutFile('walk/original.js?v=c078eb5d18a3');
+ await Promise.all([loadLayoutFile('walk/original-0.js?v=366848ec2465'),loadLayoutFile('walk/original-1.js?v=366848ec2465'),loadLayoutFile('walk/original-2.js?v=366848ec2465'),loadLayoutFile('walk/original-3.js?v=366848ec2465'),loadLayoutFile('walk/original-4.js?v=366848ec2465'),loadLayoutFile('walk/original-5.js?v=366848ec2465')]);await loadLayoutFile('walk/original.js?v=366848ec2465');
  const temp=new THREE.Group(),data=window.previousLayout;
  let illuminate;
  await new Promise(resolve=>{illuminate=installInterior(temp,power,tint,resolve,data)});
@@ -207,7 +207,7 @@ function notice(text){
  const el=$('speedNotice');clearTimeout(noticeTimer);el.textContent=text;el.hidden=false;
  noticeTimer=setTimeout(()=>el.hidden=true,2000);
 }
-async function changeLayout(which){
+async function changeLayout(which){if(window.streetLoad?.layout(which))return;
  if(furnitureButton.disabled)return;
  const controls=[furnitureButton,oldButton,newButton];
  controls.forEach(el=>el.disabled=true);
@@ -309,7 +309,7 @@ function tick(now){
  for(let i=0;i<parts;i++){
   const original={...walker};
   nav.advance(walker,dx,dy);
-  if(doorsUI.blocked(original,walker)){walker=original;break}
+  if(doorsUI.blocked(original,walker)||window.streetLoad?.waiting(walker)){walker=original;break}
  }
  syncPosition();dirty=true;
  }
@@ -327,7 +327,7 @@ function tick(now){
  if(dirty && lightReady){photo.cancel(now);if(seated&&menu.value==="25")camera.position.set(1.904,1.17,-7.234);else camera.position.set(x,h,-y);camera.rotation.set(pitch,-yaw,0,'YXZ');study.update();measures.draw();sunShadows.render();illuminate(x,y,h,blend);
  $('plan').setAttribute('viewBox',y<0?'0 0 8 31':'0 0 8 25');
  $('marker').setAttribute('transform','translate('+x+' '+(25-y)+') rotate('+(yaw*180/Math.PI)+')');
- drawMirror();renderer.render(scene,camera);dirty=false;$('fallback').hidden=true}else photo.refine(now);
+ drawMirror();renderer.render(scene,camera);dirty=false;$('fallback').hidden=true;window.streetLoad?.begin()}else photo.refine(now);
  requestAnimationFrame(tick)
 }
 requestAnimationFrame(tick);
