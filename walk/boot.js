@@ -1,3 +1,67 @@
+// A cached visit opens immediately. A newer release can be applied at a
+// convenient moment without moving the visitor in the current walkthrough.
+function visitorStorage(plan){
+ const status=document.getElementById('cacheStatus'),update=document.getElementById('applyTour');
+ let sw;
+ try{sw=navigator.serviceWorker}catch{}
+ const root=new URL('./',location.href).href;
+ const ours=worker=>worker && worker.scriptURL===root+'service-worker.js';
+ let state='saving',offered=false;
+ function show(next=state){
+  state=next;
+  const ar=document.documentElement.lang==='ar';
+  status.textContent={
+   saving:ar?'جارٍ حفظ الجولة على الجهاز…':'Saving the tour on this device…',
+   saved:ar?'الجولة محفوظة على هذا الجهاز، ويمكن فتحها دون إنترنت.':'Tour saved on this device for offline use.',
+   updated:ar?'نسخة جديدة محفوظة. أعد التحميل لفتحها.':'Update saved. Reload to open it.',
+   online:ar?'الحفظ غير متاح حاليًا. استخدم الإنترنت لفتح الجولة.':'Offline saving unavailable. Reopen with internet access.'
+  }[state];
+  update.textContent=ar?'تحديث الجولة متاح · إعادة التحميل':'Tour updated · Reload';
+ }
+ show();
+ addEventListener('houselanguage',()=>show());
+ update.onclick=()=>location.reload();
+ const existing=sw&&ours(sw.controller);
+ const control=(async()=>{
+  if(!sw||!isSecureContext||location.protocol==='file:')return false;
+  let controlled=existing;
+  const ready=new Promise(resolve=>{
+   sw.addEventListener('controllerchange',()=>{
+    if(!ours(sw.controller))return;
+    if(controlled){offered=true;show('updated');update.hidden=false}
+    controlled=true;resolve(true);
+   });
+  });
+  const registration=sw.register('./service-worker.js',{scope:'./',updateViaCache:'none'});
+  if(existing){
+   registration.then(reg=>{if(navigator.onLine)return reg.update()}).catch(()=>{});
+   return true;
+  }
+  await registration;
+  return ours(sw.controller)||ready;
+ })().catch(()=>false);
+ async function warm(){
+  // A restricted browser or slow registration must not hold up the tour.
+  if(!await Promise.race([control,new Promise(r=>setTimeout(()=>r(false),2000))]))return false;
+  try{
+   const cache=await caches.open('visitor-tour:'+root);
+   const keys=new Set((await cache.keys()).map(req=>req.url));
+   return Object.values(plan.street).every(([,asset])=>keys.has(new URL(asset[0],root).href));
+  }catch{return false}
+ }
+ function save(){
+  if(offered)return;
+  if(!sw||!ours(sw.controller)){show('online');return}
+  const channel=new MessageChannel();
+  const timeout=setTimeout(()=>{channel.port1.close();show('online')},90000);
+  channel.port1.onmessage=({data})=>{
+   clearTimeout(timeout);channel.port1.close();if(!offered)show(data?'saved':'online');
+  };
+  try{sw.controller.postMessage('save-tour',[channel.port2])}
+  catch{clearTimeout(timeout);channel.port1.close();show('online')}
+ }
+ return {warm,save};
+}
 // Start the heavy assets while the browser parses the renderer and controls.
 const openVisitorTour=(()=>{
  const byId=id=>document.getElementById(id);
@@ -8,7 +72,9 @@ const openVisitorTour=(()=>{
  const query=new URLSearchParams(location.search);
  const room=query.get('room');
  const view=Object.prototype.hasOwnProperty.call(preview,room)?preview[room]:'Street';
- byId('arrival').src='views/'+view+'.jpg';
+ const arrival=byId('arrival');
+ arrival.onerror=()=>{arrival.onerror=null;arrival.src='views/Street.jpg'};
+ arrival.src='views/'+(navigator.onLine===false?'Street':view)+'.jpg';
  const setLabel=(en,arabic)=>{bar.setAttribute('aria-label',label.textContent=ar?arabic:en)};
  setLabel('Loading the house','جارٍ تحميل المنزل');
  const retry=byId('retryTour');
@@ -27,14 +93,15 @@ const openVisitorTour=(()=>{
  // Only street arrivals use the split maps. A direct room link always
  // starts with the complete originals, as do desktop and classic loads.
  const packed=location.protocol!=='file:' && typeof DecompressionStream==='function' && typeof Worker==='function';
- const staged=packed && (!room || room==='street') && query.get('divider')!=='open' && !query.has('measure') && query.get('furniture')!=='off' &&
+ const storage=visitorStorage(plan);
+ let staged=packed && (!room || room==='street') && query.get('divider')!=='open' && !query.has('measure') && query.get('furniture')!=='off' &&
   (navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches || innerWidth<=760);
- const mapsAtStart=staged?Object.fromEntries(Object.entries(plan.street).map(([k,v])=>[k,v[0]])):plan.maps;
+ let mapsAtStart;
  const finishes=Object.entries(plan.images);
- const images=[...finishes.flatMap(([,v])=>v),...Object.values(mapsAtStart)];
+
  if(staged)setLabel('Loading the street entrance','جارٍ تحميل مدخل المنزل');
  window.tourReady=true;
- const size=images.reduce((s,[,n])=>s+n,0)+plan.geometry.reduce((s,x)=>s+x.size,0);
+ let size;
  const chunks=plan.geometry.map(()=>0);
  let received=0;
  function progress(){
@@ -72,6 +139,15 @@ const openVisitorTour=(()=>{
   });
  }
  async function fast(){
+  const saved=await storage.warm();
+  if(saved){
+   staged=false;
+   setLabel('Opening the saved house','جارٍ فتح المنزل المحفوظ');
+  }
+  // Once saved, skip the temporary street maps, even on a direct room link.
+  mapsAtStart=Object.fromEntries(Object.entries(plan.street).map(([k,v])=>[k,v[staged?0:1]]));
+  const images=[...finishes.flatMap(([,v])=>v),...Object.values(mapsAtStart)];
+  size=images.reduce((s,[,n])=>s+n,0)+plan.geometry.reduce((s,x)=>s+x.size,0);
   progress();
   const [daylight,maps,surfaces]=await Promise.all([
    geometry(),
@@ -139,6 +215,7 @@ const openVisitorTour=(()=>{
    retry.onclick=null;
    window.streetLoad=null;
    window.tourReady=true;
+   storage.save();
    dirty=true;
    if(jump){menu.value=jump;start()}else measures.update()
    if(layoutChoice)changeLayout(layoutChoice);
@@ -172,6 +249,8 @@ const openVisitorTour=(()=>{
    }
    await script(plan.entry);
    if(!document.querySelector('main canvas'))failed();
+   else if(data&&!staged)requestAnimationFrame(storage.save);
+   else if(!data)byId('cacheStatus').hidden=true;
   }catch(err){failed()}
  };
 })();

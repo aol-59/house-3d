@@ -178,7 +178,7 @@ function loadLayoutFile(path){
 }
 async function bareLayout(){
  // Independent light maps remove all furniture shadows, including at night.
- await Promise.all([loadLayoutFile('walk/empty-0.js?v=366848ec2465'),loadLayoutFile('walk/empty-1.js?v=366848ec2465'),loadLayoutFile('walk/empty-2.js?v=366848ec2465'),loadLayoutFile('walk/empty-3.js?v=366848ec2465'),loadLayoutFile('walk/empty-4.js?v=366848ec2465')]);await loadLayoutFile('walk/empty.js?v=366848ec2465');await loadLayoutFile('walk/empty-navigation.js?v=366848ec2465');
+ await Promise.all([loadLayoutFile('walk/empty-0.js?v=3d19e57121c07e4c'),loadLayoutFile('walk/empty-1.js?v=32cf368d74137cfb'),loadLayoutFile('walk/empty-2.js?v=72dc055c750cba3e'),loadLayoutFile('walk/empty-3.js?v=5ec0c987d93dabc8'),loadLayoutFile('walk/empty-4.js?v=8cc6e53de43a4062')]);await loadLayoutFile('walk/empty.js?v=28bd819feff18a45');await loadLayoutFile('walk/empty-navigation.js?v=8bdacbf1ba9050db');
  const data=window.emptyWalk;
  const temp=new THREE.Group();
  let illuminate;
@@ -196,7 +196,7 @@ function safePosition(next,state){
  return null;
 }
 async function originalLayout(){
- await Promise.all([loadLayoutFile('walk/original-0.js?v=366848ec2465'),loadLayoutFile('walk/original-1.js?v=366848ec2465'),loadLayoutFile('walk/original-2.js?v=366848ec2465'),loadLayoutFile('walk/original-3.js?v=366848ec2465'),loadLayoutFile('walk/original-4.js?v=366848ec2465'),loadLayoutFile('walk/original-5.js?v=366848ec2465')]);await loadLayoutFile('walk/original.js?v=366848ec2465');
+ await Promise.all([loadLayoutFile('walk/original-0.js?v=ba8a19b627b63ecd'),loadLayoutFile('walk/original-1.js?v=a548131f91aaba75'),loadLayoutFile('walk/original-2.js?v=43112381c380d1d8'),loadLayoutFile('walk/original-3.js?v=5ba8736f35b98755'),loadLayoutFile('walk/original-4.js?v=b9c608f07f0f8b51'),loadLayoutFile('walk/original-5.js?v=8dd6f65a5ca4538f')]);await loadLayoutFile('walk/original.js?v=8e1648871b3a507e');
  const temp=new THREE.Group(),data=window.previousLayout;
  let illuminate;
  await new Promise(resolve=>{illuminate=installInterior(temp,power,tint,resolve,data)});
