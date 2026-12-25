@@ -11,8 +11,8 @@ const lights=houseSwitches(power,()=>{dirty=true});
 const study=createStudy(id=>tint[id*3]);const sunShadows=installSunShadows(renderer);let sunClock;
 const photo=installPhoto(renderer,camera,scene);
 const firstObject=scene.children.length;
-let illuminate=installInterior(scene,power,tint,()=>{lightReady=true;dirty=true},{bakedLight,nightLight,circuitMap,daylight,glowPoints,sconces,lantern});
-const furnished={objects:scene.children.slice(firstObject),illuminate,family:familyItems};
+let illuminate=installInterior(scene,power,tint,()=>{if(window.streetLoad)window.streetLoad.prepareStreet();else lightReady=dirty=true},{bakedLight,nightLight,circuitMap,daylight,glowPoints,sconces,lantern});
+let furnished={objects:scene.children.slice(firstObject),illuminate,family:familyItems};
 const places=[
 ['G  ·  Street entrance',[3.46,-3.15,1.48],[3.46,5.42]],
 ['G  ·  Main entrance',[3.493,5.56,1.6],[1.71,9.83]],['G  ·  Family entrance',8],['G  ·  Front majlis',[3.93,7.38,1.6],[1.16,9.52]],['G  ·  Kitchen',12],
@@ -168,7 +168,7 @@ $('done').onclick=()=>settings(false);
 $('defaults').onclick=()=>{setSpeed(1);$('eye').value=160;$('angle').value=84;applyView();pitch=0;dirty=true};
 for(const id of ['eye','angle'])$(id).oninput=applyView;
 menu.onchange=()=>{settings(false);start()};$('reset').onclick=start;
-let emptyRoom=null,originalRoom=null,layout=furnished;
+let emptyRoom=null,originalRoom=null,layout=furnished;window.streetLoad?.hinge();
 const furnitureButton=$('furniture');
 function loadLayoutFile(path){
  return new Promise((ok,fail)=>{
@@ -228,7 +228,7 @@ async function changeLayout(which){if(window.streetLoad)return window.streetLoad
 function toggleFurniture(){return changeLayout(layout===emptyRoom?'furnished':'empty')}
 furnitureButton.onclick=toggleFurniture;
 const media=installMedia(),measures=installMeasures();let seated=false;
-const doorsUI=installDoors(),drawMirror=installMirror();
+const doorsUI=installDoors(()=>!!(window.streetLoad?.outside||window.streetLoad?.atDoor)),drawMirror=installMirror();
 const privacy=installPrivacy();
 const openAt=new URLSearchParams(location.search);
 if(openAt.get('divider')==='open')doorsUI.doors[0].goal=doorsUI.doors[0].value=1;

@@ -74,7 +74,7 @@ const openVisitorTour=(()=>{
  const view=Object.prototype.hasOwnProperty.call(preview,room)?preview[room]:'Street';
  const arrival=byId('arrival');
  arrival.onerror=()=>{arrival.onerror=null;arrival.src='views/Street.jpg'};
- arrival.src='views/'+(navigator.onLine===false?'Street':view)+'.jpg';
+
  const setLabel=(en,arabic)=>{bar.setAttribute('aria-label',label.textContent=ar?arabic:en)};
  setLabel('Loading the house','جارٍ تحميل المنزل');
  const retry=byId('retryTour');
@@ -96,12 +96,17 @@ const openVisitorTour=(()=>{
  let staged=packed && (!room || room==='street') && query.get('divider')!=='open' && !query.has('measure') && query.get('furniture')!=='off' &&
   (navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches || innerWidth<=760);
 
+ // Leave the bandwidth to the walkable street on a first phone visit.
+ let controlled=false;
+ try{controlled=!!navigator.serviceWorker?.controller}catch{}
+ if(!staged||controlled)arrival.src='views/'+(navigator.onLine===false?'Street':view)+'.jpg';
+ else arrival.hidden=true;
  const finishes=Object.entries(plan.images);
 
  if(staged)setLabel('Loading the street entrance','جارٍ تحميل مدخل المنزل');
  window.tourReady=true;
  let size;
- const chunks=plan.geometry.map(()=>0);
+ const chunks=[];
  let received=0;
  function progress(){
   const ratio=(received+chunks.reduce((a,b)=>a+b,0))/size;
@@ -109,9 +114,9 @@ const openVisitorTour=(()=>{
   percent.textContent=bar.value+'%';
   if(bar.value===100)setLabel('Preparing the 3D view','جارٍ تجهيز المشهد ثلاثي الأبعاد');
  }
- function loadImage([src,bytes],initial=true){
+ function loadImage([src,bytes],initial=true,img=new Image()){
   return new Promise((ok,fail)=>{
-   const img=new Image();
+
    img.decoding='async';
    img.onerror=()=>{img.onerror=fail;img.src=src};
    img.onload=()=>{
@@ -126,7 +131,7 @@ const openVisitorTour=(()=>{
    img.src=src;
   });
  }
- function geometry(list=plan.geometry){
+ function geometry(list=plan.geometry,notify=(id,n)=>{chunks[id]=n;progress()}){
   return new Promise((ok,fail)=>{
    const worker=new Worker(plan.worker);
    const groups=new Array(list.length);
@@ -136,7 +141,7 @@ const openVisitorTour=(()=>{
    worker.onmessage=({data})=>{
     if(data.failed)return abort();
     const id=data.id;
-    if(list===plan.geometry){chunks[id]=data.loaded??list[id].size;progress()}
+    notify(id,data.loaded??list[id].size);
     if(data.meshes){
      groups[id]=data.meshes;
      if(++completed===groups.length){worker.terminate();ok(groups.flat())}
@@ -176,39 +181,55 @@ const openVisitorTour=(()=>{
    }
    send();
    renderer.domElement.addEventListener('webglcontextrestored',send);
+   texture.addEventListener('dispose',()=>renderer.domElement.removeEventListener('webglcontextrestored',send));
   }};
  }
  async function fast(){
-  const saved=await storage.warm();
+  const saved=controlled&&await storage.warm();
   if(saved){
    staged=false;
    setLabel('Opening the saved house','جارٍ فتح المنزل المحفوظ');
   }
-  const planes=Object.entries(plan.street);
-  const images=[...finishes.flatMap(([,v])=>v),...planes.flatMap(([,v])=>staged?[v[0]]:v)];
-  size=images.reduce((s,[,n])=>s+n,0)+plan.geometry.reduce((s,x)=>s+x.size,0);
+  const planes=staged?Object.entries(plan.gate.maps).map(([k,a])=>[k,[a]]):Object.entries(plan.street);
+  const materials=staged?finishes.filter(([k])=>plan.gate.finishes.includes(k)):finishes;
+  const models=staged?plan.gate.geometry:plan.geometry;
+  const images=[...materials.flatMap(([,v])=>v),...planes.flatMap(([,v])=>staged?[v[0]]:v)];
+  size=images.reduce((s,[,n])=>s+n,0)+models.reduce((s,x)=>s+x.size,0);
   progress();
-  const mesh=geometry();
+  const mesh=geometry(models);
   // Let the largest images start while the worker opens its requests.
   planes.sort((a,b)=>b[1][0][1]-a[1][0][1]);
-  finishes.sort((a,b)=>b[1][0][1]-a[1][0][1]);
+  materials.sort((a,b)=>b[1][0][1]-a[1][0][1]);
   // Fetch the entry code in parallel, but execute it only after the data
   // globals and renderer dependencies are installed.
   const link=document.createElement('link');
   link.rel='preload';link.as='script';link.href=plan.entry;document.head.append(link);
+  if(staged){
+   // Link the actual street shaders while the images arrive. The first
+   // visible frame waits for every finish, including both normal maps.
+   const pending=[],decoded=new Map();
+   function image(asset){
+    const img=new Image();
+    const ready=loadImage(asset,true,img).then(()=>img.decode?.()).then(()=>true,()=>false);
+    pending.push(ready);decoded.set(img,ready);
+    return img;
+   }
+   const maps=Object.fromEntries(planes.map(([key,[a]])=>[key,image(a)]));
+   const surfaces=Object.fromEntries(materials.map(([key,list])=>[key,list.map(image)]));
+   return {daylight:await mesh,maps,surfaces,decoded,imagesReady:Promise.all(pending)};
+  }
   const [daylight,maps,surfaces]=await Promise.all([
    mesh,
    Promise.all(planes.map(async([key,[a,b]])=>{
-    if(staged)return [key,await loadImage(a)];
     const [front,rooms]=await Promise.all([loadImage(a),loadImage(b)]);
     return [key,combine(front,rooms)];
    })),
-   Promise.all(finishes.map(async([k,v])=>[k,await Promise.all(v.map(asset=>loadImage(asset)))]))
+   Promise.all(materials.map(async([k,v])=>[k,await Promise.all(v.map(asset=>loadImage(asset)))]))
   ]);
   return {daylight,maps:Object.fromEntries(maps),surfaces:Object.fromEntries(surfaces)};
  }
  // Preserve the same renderer, shadow casters, controls and walking pose.
- // Change one texture between frames, never rebuild the tour mid-walk.
+ // Switch complete sections between frames, keeping the walker and camera alive.
  function stream(data){
   window.tourReady=false;
   const panel=byId('roomLoad'),msg=byId('roomStatus'),retry=byId('roomRetry');
@@ -219,12 +240,21 @@ const openVisitorTour=(()=>{
   let finishRooms;
   const ready=new Promise(done=>finishRooms=done);
   let jump=null,layoutChoice=null,finishChoice=null,running=false,error=false,started=false;
-  const total=jobs.reduce((sum,j)=>sum+j.asset[1],0);
+  const remaining=finishes.filter(([k])=>!data.surfaces[k]);
+  const front=Object.entries(plan.street).map(([k,[a]])=>[k,a]);
+  const frontSize=plan.geometry.reduce((s,g)=>s+g.size,0)+[...remaining.flatMap(([,v])=>v),...front.map(([,a])=>a)].reduce((s,a)=>s+a[1],0);
+  const court=plan.gate.court;
+  const courtSize=court.geometry[0].size+Object.values(court.maps).reduce((s,a)=>s+a[1],0);
+  const linen=plan.images.rough_linen;
+  const total=courtSize+frontSize+jobs.reduce((sum,j)=>sum+j.asset[1],0);
   let finished=0;
   function status(){
    const ar=Arabic();
-   msg.textContent=error?(ar?'تعذّر تحميل الغرف':'Rooms unavailable'):
-    (jump?(ar?'جارٍ تجهيز الغرفة':'Preparing room'):(ar?'جارٍ تحميل الغرف':'Loading rooms'))+' · '+Math.floor(finished*100/total)+'%';
+   const stage=jump?(ar?'جارٍ تجهيز الغرفة':'Preparing room'):
+    window.streetLoad?.outside?(ar?'جارٍ تجهيز الحوش':'Opening courtyard'):
+    window.streetLoad?.atDoor?(ar?'جارٍ تجهيز المدخل':'Opening front door'):
+    (ar?'جارٍ تحميل الغرف':'Loading rooms');
+   msg.textContent=error?(ar?'تعذّر تحميل الغرف':'Rooms unavailable'):stage+' · '+Math.floor(finished*100/total)+'%';
    retry.textContent=ar?'إعادة المحاولة':'Retry';
    retry.hidden=!error;
   }
@@ -250,10 +280,144 @@ const openVisitorTour=(()=>{
    else visitorScene.circuitMap[key]=image;
    job.pending=null;finished+=job.asset[1];status();
   }
+  const leaves=[];
+  function hinge(){
+   for(const part of furnished.objects){
+    if(!['gateWest','gateEast'].includes(part.name))continue;
+    const west=part.name==='gateWest',u=west?2.695:4.095;
+    // Undo the walk export's inward quarter-turn around each original hinge.
+    part.geometry.translate(-u,0,.10);
+    part.position.set(u,0,-.10);
+    const angle=(west?-1:1)*Math.PI/2;
+    part.rotation.y=angle;
+    const width=west?1.05:.35;
+    const back=new THREE.Mesh(new THREE.BoxGeometry(.034,2.48,width+.01),new THREE.MeshBasicMaterial({color:0x463329}));
+    back.position.set(west?-.073:.073,1.17,-width/2);part.add(back);
+    if(west){
+     const pull=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.71,20),new THREE.MeshMatcapMaterial({color:0x7d6652}));
+     pull.position.set(.104,1.135,-.965);part.add(pull);
+     for(const h of [.84,1.43]){
+      const stud=new THREE.Mesh(new THREE.BoxGeometry(.054,.021,.024),pull.material);
+      stud.position.set(.08,h,-.965);part.add(stud);
+     }
+    }
+    leaves.push({part,angle});
+   }
+  }
+  function release(objects){
+   const maps=new Set();
+   for(const object of objects){
+    object.traverse(o=>{
+     o.geometry?.dispose();
+     const mat=o.material;
+     if(!mat)return;
+     // Leave shared solar, probe and mirror targets with the renderer.
+     for(const key of ['noise','albedoMap','detailMap','lightmap','nightMap','circuitTex','circuitExtraTex','precisionTex']){
+      const tex=mat.uniforms?.[key]?.value;
+      if(tex)maps.add(tex);
+     }
+     if(mat.map)maps.add(mat.map);
+     mat.dispose();
+    });
+   }
+   for(const map of maps)map.dispose();
+  }
+  async function house(courtyard){
+   const models=courtyard?court.geometry:plan.geometry;
+   const maps=courtyard?Object.entries(court.maps):front;
+   const fabrics=remaining.filter(([key])=>courtyard===(key==='rough_linen'));
+   const offset=courtyard?0:courtSize+linen[0][1]+linen[1][1];
+   const bytes=[],attempt={active:true};
+   let received=0;
+   function update(){
+    if(!attempt.active)return;
+    finished=offset+received+bytes.reduce((a,b)=>a+b,0);status();
+   }
+   async function asset(a){
+    const img=await loadImage(a,false);
+    received+=a[1];update();
+    if(img.decode)await img.decode();
+    return img;
+   }
+   let meshes,atlas,materials;
+   try{
+    [meshes,atlas,materials]=await Promise.all([
+     geometry(models,(i,n)=>{bytes[i]=n;update()}),
+     Promise.all(maps.map(async([k,a])=>[k,await asset(a)])),
+     Promise.all(fabrics.map(async([k,pair])=>[k,await Promise.all(pair.map(asset))]))
+    ]);
+   }finally{attempt.active=false}
+   if(!courtyard)await opening;
+   await frame();
+   Object.assign(surfaces,Object.fromEntries(materials));
+   if(courtyard){
+    meshes=[...data.daylight,...meshes];
+    atlas=atlas.map(([k,img])=>[k,combine(data.maps[k],img)]);
+   }
+   const {bakedLight,nightLight,...controls}=Object.fromEntries(atlas);
+   const lighting={...visitorScene.circuitMap,...controls};
+   textures.clear();
+   const temp=new THREE.Group();
+   let apply;
+   // Keep the current stage intact through the last GPU upload, so a
+   // retry never depends on a partially installed set of textures.
+   await new Promise((done,fail)=>{
+    window.streetLoad.uploadError=fail;
+    apply=installInterior(temp,power,tint,done,{...visitorScene,daylight:meshes,bakedLight,nightLight,circuitMap:lighting});
+   }).finally(()=>{window.streetLoad.uploadError=null});
+   await frame();
+   data.maps=Object.fromEntries(atlas);
+   data.daylight=meshes;
+   Object.assign(window,{daylight:meshes,bakedLight,nightLight,circuitMap:lighting});
+   visitorScene.circuitMap=lighting;
+   const old=furnished.objects,objects=[...temp.children];
+   for(const o of old)scene.remove(o);
+   for(const o of objects)scene.add(o);
+   illuminate=apply;
+   layout=furnished={...furnished,objects,illuminate};
+   media.sync();
+   if(courtyard){
+    leaves.length=0;
+    hinge();
+    for(const part of objects){
+     if(part.name!=='frontWood'&&part.name!=='frontLever')continue;
+     part.geometry.translate(-4.035,0,5.45);
+     part.position.set(4.035,0,-5.45);
+     part.rotation.y=Math.PI/2;
+    }
+    window.streetLoad.atDoor=true;
+   }else{
+    window.streetLoad.atDoor=false;
+   }
+   dirty=true;
+   release(old);
+   if(courtyard)opening=swingGate();
+   status();
+  }
+  let opening;
+  async function swingGate(){
+    const since=performance.now();
+    let f=0;
+    while(f<1){
+     await frame();
+     f=reduced.matches||jump?1:Math.min(1,(performance.now()-since)/620);
+     for(const {part,angle} of leaves)part.rotation.y=angle*(1-f*f*(3-2*f));
+     dirty=true;
+    }
+    for(const {part} of leaves){
+     for(const child of [...part.children]){
+      child.geometry.dispose();child.material.dispose();part.remove(child);
+     }
+    }
+    leaves.length=0;
+    window.streetLoad.outside=false;status();
+  }
   async function resume(){
    if(running)return;
    running=true;error=false;status();panel.hidden=false;
    try{
+    if(window.streetLoad.outside&&!opening)await house(true);
+    if(window.streetLoad.atDoor)await house(false);
     while(jobs.length){
      prepare(jobs[0]);
      if(jobs[1])prepare(jobs[1]);
@@ -275,14 +439,35 @@ const openVisitorTour=(()=>{
   }
   retry.onclick=resume;
   addEventListener('houselanguage',status);
-  window.streetLoad={ready,
-   track(image,texture){if(Object.values(data.maps).includes(image))textures.set(image,texture)},
-   begin(){if(!started){started=true;requestAnimationFrame(resume)}},
+  async function prepareStreet(){
+   // Upload atlases as each decode finishes, in parallel with the remaining downloads.
+   for(const [image,texture] of textures){
+    data.decoded.get(image).then(ok=>{if(ok)renderer.initTexture(texture)});
+   }
+   try{
+    renderer.compile(scene,camera);
+    sunShadows.render();
+    const loaded=await data.imagesReady;
+    if(!loaded.every(Boolean))throw Error('Street image unavailable');
+    data.decoded.clear();
+    lightReady=dirty=true;
+   }catch{failed()}
+  }
+  window.streetLoad={ready,hinge,prepareStreet,outside:true,atDoor:false,
+   track(image,texture){textures.set(image,texture)},
+   begin(){if(!started){
+    started=true;
+    arrival.fetchPriority='low';arrival.src='views/Street.jpg';
+    requestAnimationFrame(resume);
+   }},
    queue(value){jump=value==='0'?null:value;status();return !!jump},
    layout(which){finishChoice?.();layoutChoice=which;return new Promise(done=>finishChoice=done)},
-   // Allow the main entrance and front lounge. Avoid showing unfinished
-   // rooms if someone sprints ahead or the network goes away.
-   waiting(p){return p.y>10.25 || (p.x>5.1 && p.y>9.6)}
+   // Only stop at a real threshold when the next space is still unavailable.
+   waiting(p){
+    if(this.outside)return p.y>-.18;
+    if(this.atDoor)return p.y>5.16 || (p.x<2.59 && p.y>0 && p.y<3.87);
+    return p.y>10.25 || (p.x>5.1 && p.y>9.6);
+   }
   };
  }
  const assets=packed?fast().catch(()=>null):Promise.resolve(null);

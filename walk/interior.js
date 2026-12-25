@@ -15,7 +15,10 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   if(src.upload){
    const tex=new THREE.Texture();
    // Apply the atlas filters set by installInterior before sending pixels.
-   queueMicrotask(()=>{src.upload(tex);done()});
+   queueMicrotask(()=>{
+    try{src.upload(tex);done()}
+    catch(error){if(window.streetLoad?.uploadError)window.streetLoad.uploadError(error);else throw error}
+   });
    return tex;
   }
   const texture=new THREE.Texture(src);
@@ -486,7 +489,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   #include <colorspace_fragment>
  }`;
  const exposure={value:1},sources=[];
- const kinds={GROUT:["grout"],OAK:['oak'],NUT:['nut'],ASH:['ash'],PLASTER:['lime','cream','taupe'],ROCK:['asphalt','stone','clay','soil'],TILE:['sand','quartz'],FABRIC:['linen','ivory','olive','blue','wool'],METAL:['steel','bronze','skyglass'],LAMP:['lamp'],GLASS:['glass'],CERAMIC:['white','satin'],LEAF:['leaf','moss']};
+ const kinds={GROUT:["grout"],OAK:['oak'],NUT:['nut'],ASH:['ash','frontWood'],PLASTER:['lime','cream','taupe','gateWest','gateEast'],ROCK:['asphalt','stone','clay','soil'],TILE:['sand','quartz'],FABRIC:['linen','ivory','olive','blue','wool'],METAL:['steel','frontLever','bronze','skyglass'],LAMP:['lamp'],GLASS:['glass'],CERAMIC:['white','satin'],LEAF:['leaf','moss']};
  for(const [name,col,bytes,ib,nightBytes,controls,surfaceData] of daylight){
   const raw=decode(bytes),p=new Int16Array(raw.buffer),a=new Int8Array(raw.buffer),sh=new Uint16Array(raw.buffer);
   const count=raw.length/16,g=new THREE.BufferGeometry();

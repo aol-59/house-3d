@@ -99,7 +99,7 @@ function installPrivacy(bridge){
    panel.visible=rail.visible=cassette.visible=!hidden;
    if(hidden)continue;
    const pass=r.i===23&&floor===2&&Math.abs(y-11.9)<.88&&Math.abs(x-2.5)<1.15&&!state.lock23;
-   const goal=pass?1:state[r.key]/100;
+   const goal=window.streetLoad?.atDoor&&r.i===3?0:pass?1:state[r.key]/100;
    panel.material.color.setRGB(.78,.704,.593).multiplyScalar(1-blend*(sunClock?.natural ? .93 : .72));
    if(r.open===goal)continue;
    r.open=(r.open===null||reduced.matches)?goal:r.open+THREE.MathUtils.clamp(goal-r.open,-dt*1.7,dt*1.7);
@@ -171,7 +171,7 @@ function installPrivacy(bridge){
    // Only the occupied passage parts temporarily. Windows remain covered.
    const near=pair.passage&&walker.layer===0&&u>pair.start-.04&&u<pair.end+.04&&
     Math.abs(v-pair.fixed)<.71&&(pair.side||front.goal||front.value>.02);
-   const goal=(!state[pair.key]||near)?1:0;
+   const goal=window.streetLoad?.atDoor?0:(!state[pair.key]||near)?1:0;
    if(goal===pair.open)continue;
    pair.open=(pair.open===null||reduced.matches)?goal:THREE.MathUtils.clamp(pair.open+Math.sign(goal-pair.open)*dt*2.3,0,1);
    const f=pair.open*pair.open*(3-2*pair.open);
