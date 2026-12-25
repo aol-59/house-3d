@@ -1,7 +1,7 @@
 // Static light transport is evaluated in source coordinates (metres, Z up).
 // Geometry and light lookup coordinates come from the same evaluated Blender meshes.
 function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMap,daylight,glowPoints,sconces,lantern}){
- function decode(s){
+ function decode(s){if(s instanceof Uint8Array)return s;
   const binary=atob(s),bytes=new Uint8Array(binary.length);
   for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
   return bytes;
@@ -10,10 +10,15 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  const measured=!!circuitMap.catalog,lightingField=measured?study.field(circuitMap):null;
  let loaded=0;
  const textureCache=new Map();
+ function visitorTexture(src,done){
+  if(typeof src==='string')return new THREE.TextureLoader().load(src,done);
+  const texture=new THREE.Texture(src);texture.needsUpdate=true;
+  queueMicrotask(done);return texture;
+ }
  function loadSurface(key){
   if(!textureCache.has(key)){
    textureCache.set(key,surfaces[key].map((url,i)=>{
-    const tex=new THREE.TextureLoader().load(url,()=>{if(typeof dirty!=="undefined")dirty=true});
+    const tex=visitorTexture(url,()=>{if(typeof dirty!=="undefined")dirty=true});
     tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
     if(i===0)tex.colorSpace=THREE.SRGBColorSpace;
     return tex;
@@ -33,7 +38,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   'Honey and charcoal':['wool_boucle',1.65]
  };
  function atlas(src){
-  const tex=new THREE.TextureLoader().load(src,()=>{if(++loaded===(circuitMap.fine?5:measured?4:3))ready()});
+  const tex=visitorTexture(src,()=>{if(++loaded===(circuitMap.fine?5:measured?4:3))ready()});
   tex.flipY=false;tex.generateMipmaps=false;tex.minFilter=tex.magFilter=THREE.LinearFilter;
   return tex;
  }
