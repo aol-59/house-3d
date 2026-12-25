@@ -87,8 +87,8 @@ function installMedia(){
  screens.set(6,screens.get(3));
  const pivot=new THREE.Vector3(5.55,1.09,-15.18);
  const majlis=add(2,.884,.497,pivot.x+.148,pivot.y,-pivot.z);
- const head=furnished.objects.filter(o=>o.name.endsWith('|head'));
- const lift=furnished.objects.filter(o=>o.name.endsWith('|lift'));
+ let head=furnished.objects.filter(o=>o.name.endsWith('|head'));
+ let lift=furnished.objects.filter(o=>o.name.endsWith('|lift'));
  const controls=[$('standHeight'),$('standSwivel'),$('standTilt')];
  const standKey='b03.majlisStand';
  function setStand(save=false){
@@ -129,9 +129,16 @@ function installMedia(){
  setStand();
  add(23,1.851,1.041,4.543,7.885,13.534,true);
  add(27,.998,.423,7.548,7.873,19.589,true,nightDrive());
- const fins=furnished.objects.filter(o=>o.name==='lr/Screen walnut');
+ let activeSet=furnished,fins=furnished.objects.filter(o=>o.name==='lr/Screen walnut');
  let slats=query.get('back')!=='open',pointer=null;
  function sync(){
+  if(activeSet!==furnished){
+   activeSet=furnished;
+   head=furnished.objects.filter(o=>o.name.endsWith('|head'));
+   lift=furnished.objects.filter(o=>o.name.endsWith('|lift'));
+   fins=furnished.objects.filter(o=>o.name==='lr/Screen walnut');
+   setStand();
+  }
   const show=layout===furnished;
   for(const {mesh,on} of screens.values())mesh.visible=show&&on;
   for(const part of fins)part.visible=slats;

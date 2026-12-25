@@ -156,7 +156,7 @@ function installSunShadows(renderer){
    }
    if(layout!==originalRoom)privacy.stage.children.forEach(link);
    privacy.rollerStage.children.forEach(link);
-   if(layout===furnished&&additional)additional.traverse(o=>{if(o.isMesh&&!o.material.transparent)link(o,true)});
+   if(layout===furnished&&!layout.family&&additional)additional.traverse(o=>{if(o.isMesh&&!o.material.transparent)link(o,true)});
    cacheKey='';
   }
   for(const {source,proxy} of links){

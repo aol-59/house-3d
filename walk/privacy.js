@@ -186,5 +186,5 @@ function installPrivacy(bridge){
  // Set the local initial pose without overwriting a paired controller on load.
  for(const k in controls)state[k]=+closed;
  addEventListener('houselanguage',refresh);refresh();
- return {tick,panels,state,stage,rollers,rollerStage};
+ return {tick,panels,state,stage,rollers,rollerStage,refresh};
 }

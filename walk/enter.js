@@ -8,11 +8,11 @@ let lightReady=false;
 const tint=new Float32Array(96).fill(1);
 const power=new Float32Array(32);power.fill(1,1,zones.length+1);
 const lights=houseSwitches(power,()=>{dirty=true});
-const study=createStudy();const sunShadows=installSunShadows(renderer);let sunClock;
+const study=createStudy(id=>tint[id*3]);const sunShadows=installSunShadows(renderer);let sunClock;
 const photo=installPhoto(renderer,camera,scene);
 const firstObject=scene.children.length;
 let illuminate=installInterior(scene,power,tint,()=>{lightReady=true;dirty=true},{bakedLight,nightLight,circuitMap,daylight,glowPoints,sconces,lantern});
-const furnished={objects:scene.children.slice(firstObject),illuminate};
+const baseline={objects:scene.children.slice(firstObject),illuminate};let furnished=baseline;
 const places=[
 ['G  ·  Street entrance',[3.46,-3.15,1.48],[3.46,5.42]],
 ['G  ·  Main entrance',[3.493,5.56,1.6],[1.71,9.83]],['G  ·  Family entrance',8],['G  ·  Front majlis',[3.93,7.38,1.6],[1.16,9.52]],['G  ·  Kitchen',12],
@@ -207,14 +207,14 @@ function notice(text){
  const el=$('speedNotice');clearTimeout(noticeTimer);el.textContent=text;el.hidden=false;
  noticeTimer=setTimeout(()=>el.hidden=true,2000);
 }
-async function changeLayout(which){if(window.streetLoad?.layout(which))return;
+async function changeLayout(which){if(window.streetLoad)return window.streetLoad.layout(which);
  if(furnitureButton.disabled)return;
- const controls=[furnitureButton,oldButton,newButton];
+ const controls=[furnitureButton,oldButton,newButton,$('comfort'),$('familyGuide')];
  controls.forEach(el=>el.disabled=true);
  keys.clear();
  try{
   if(which==='old'&&!originalRoom||which==='empty'&&!emptyRoom)notice('Preparing view…');
-  const next=which==='old'?(originalRoom??=await originalLayout()):which==='new'?furnished:(emptyRoom??=await bareLayout());
+  const next=which==='old'?(originalRoom??=await originalLayout()):which==='new'?baseline:which==='comfort'?await family.load():(emptyRoom??=await bareLayout());
   $('speedNotice').hidden=true;
   if(layout===next)return;
 
@@ -223,18 +223,20 @@ async function changeLayout(which){if(window.streetLoad?.layout(which))return;
   if(Math.hypot(pose.x-walker.x,pose.y-walker.y)>.025)notice('Moved clear of furniture');
   for(const o of layout.objects)scene.remove(o);
   for(const o of next.objects)scene.add(o);
+  family.activate(next);
   layout=next;
-  seated=false;media.sync();illuminate=next.illuminate;nav=next.nav;walker=pose;syncPosition();
+  seated=seated&&(next===baseline||!!next.family);media.sync();illuminate=next.illuminate;nav=next.nav;walker=pose;syncPosition();
   if(next!==emptyRoom)lastFurnished=next;
   oldButton.setAttribute('aria-pressed',String(layout===originalRoom));
-  newButton.setAttribute('aria-pressed',String(layout===furnished));
+  newButton.setAttribute('aria-pressed',String(layout===baseline));
+  family.sync();
   furnitureButton.setAttribute('aria-pressed',String(layout!==emptyRoom));
   furnitureButton.textContent=layout!==emptyRoom?'Hide furniture · F':'Show furniture · F';
   dirty=true;settings(false);
  }catch(error){console.error(error);notice('Retry loading furniture view')}
  finally{controls.forEach(el=>el.disabled=false)}
 }
-function toggleFurniture(){return changeLayout(layout!==emptyRoom?'empty':lastFurnished===furnished?'new':'old')}
+function toggleFurniture(){return changeLayout(layout!==emptyRoom?'empty':lastFurnished===baseline?'new':lastFurnished.family?'comfort':'old')}
 oldButton.onclick=()=>changeLayout('old');newButton.onclick=()=>changeLayout('new');
 furnitureButton.onclick=toggleFurniture;
 const media=installMedia(),measures=installMeasures();let seated=false;
@@ -243,11 +245,11 @@ const privacy=installPrivacy();
 const openAt=new URLSearchParams(location.search);
 if(openAt.get('divider')==='open')doorsUI.doors[0].goal=doorsUI.doors[0].value=1;
 menu.value=openAt.has('street')?'0':({entry:'5',wall:'6',window:'7',lobby:'8',bed:'9',bath:'10',store:'11',dress:'16',tv:'22',sofa:'23',majlis:'24',seated:'25',driverDoor:'26',driver:'27',driverBath:'28',gaming:'21',living5:'18',sofa5:'29',glass:'30',majlisTV:'31',stair1:'32',stair2:'33',front:'1',living:'3',frontMajlis:'3',dining:'34',kitchen:'4',tree:'35'})[openAt.get('room')]||'0';
-applyView();start();sunClock=installSunClock(sunShadows);study.install();photo.label();addEventListener('resize',fit);
+applyView();start();sunClock=installSunClock(sunShadows);study.install();photo.label();const family=installFamily('walk/family-pack.js?v=6c5809ab3a16e07c');addEventListener('resize',fit);
 addEventListener('houselanguage',()=>{dirty=true});
 let drag=null;
 const initial=new URLSearchParams(location.search);
-if(initial.get('furniture')==='off')toggleFurniture();
+if(initial.get('furniture')==='off')toggleFurniture();else if(initial.get('comfort')==='1')family.start();
 canvas.onpointerdown=e=>{lights.open(false);settings(false);canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,e.pointerId]};
 canvas.onpointermove=e=>{if(!drag||drag[2]!==e.pointerId)return;yaw-=(e.clientX-drag[0])*.004;pitch=clampPitch(pitch+(e.clientY-drag[1])*.004);drag=[e.clientX,e.clientY,e.pointerId];dirty=true};
 canvas.onlostpointercapture=e=>{if(drag?.[2]===e.pointerId)drag=null};

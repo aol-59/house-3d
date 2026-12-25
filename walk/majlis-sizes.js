@@ -35,6 +35,10 @@ function installFurnitureSizes(panel,refresh,spans,roomAt){
  let catalog={...furnishingData,2:majlis},occupied=()=>false;
  function additions(records,blocked){
   catalog={...furnishingData,2:majlis};
+  if(layout.family){
+   catalog[3]=catalog[3].map(o=>o.name==='Coffee table'?{...o,size:[.881,.881,o.size[2]]}:o);
+   records=layout.family;blocked=()=>false;
+  }
   for(const record of records)catalog[record.room]=[...(catalog[record.room]||[]),record];
   occupied=blocked;roomID='';
  }

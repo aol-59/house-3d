@@ -119,25 +119,40 @@ const openVisitorTour=(()=>{
    img.src=src;
   });
  }
- function geometry(){
+ function geometry(list=plan.geometry){
   return new Promise((ok,fail)=>{
    const worker=new Worker(plan.worker);
-   const groups=new Array(chunks.length);
+   const groups=new Array(list.length);
    let completed=0;
    const abort=()=>{worker.terminate();fail(Error('Could not read model'))};
    worker.onerror=abort;
    worker.onmessage=({data})=>{
     if(data.failed)return abort();
     const id=data.id;
-    chunks[id]=data.loaded??plan.geometry[id].size;progress();
+    if(list===plan.geometry){chunks[id]=data.loaded??list[id].size;progress()}
     if(data.meshes){
      groups[id]=data.meshes;
      if(++completed===groups.length){worker.terminate();ok(groups.flat())}
     }
    };
-   worker.postMessage(plan.geometry);
+   worker.postMessage(list);
   });
  }
+ // Request only on a deliberate comparison. The classic path works on file: as well.
+ window.loadVisitorFamily=async url=>{
+  if(!window.familyPack)await script(url);
+  const pack=window.familyPack;
+  async function legacyMeshes(){
+   await Promise.all(pack.legacy.slice(0,-1).map(script));
+   await script(pack.legacy.at(-1));return window.familyMesh;
+  }
+  const [daylight,images]=await Promise.all([
+   packed?geometry(pack.geometry).catch(legacyMeshes):legacyMeshes(),
+   Promise.all(Object.entries(pack.maps).map(async([k,v])=>[k,await loadImage(v,false)]))
+  ]);
+  const {bakedLight,nightLight,...controls}=Object.fromEntries(images);
+  return {...pack.data,daylight,bakedLight,nightLight,circuitMap:{...pack.data.circuitMap,...controls}};
+ };
  async function fast(){
   const saved=await storage.warm();
   if(saved){
@@ -164,7 +179,7 @@ const openVisitorTour=(()=>{
   const textures=new Map(),jobs=Object.entries(plan.street).map(([key,[,asset]])=>({key,asset}));
   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   const Arabic=()=>document.documentElement.lang==='ar';
-  let jump=null,layoutChoice=null,running=false,error=false,started=false;
+  let jump=null,layoutChoice=null,finishChoice=null,running=false,error=false,started=false;
   const total=jobs.reduce((sum,j)=>sum+j.asset[1],0);
   let finished=0;
   function status(){
@@ -218,7 +233,7 @@ const openVisitorTour=(()=>{
    storage.save();
    dirty=true;
    if(jump){menu.value=jump;start()}else measures.update()
-   if(layoutChoice)changeLayout(layoutChoice);
+   if(layoutChoice)changeLayout(layoutChoice).finally(finishChoice);
   }
   retry.onclick=resume;
   addEventListener('houselanguage',status);
@@ -226,7 +241,7 @@ const openVisitorTour=(()=>{
    track(image,texture){if(Object.values(data.maps).includes(image))textures.set(image,texture)},
    begin(){if(!started){started=true;requestAnimationFrame(resume)}},
    queue(value){jump=value==='0'?null:value;status();return !!jump},
-   layout(which){layoutChoice=which;return true},
+   layout(which){finishChoice?.();layoutChoice=which;return new Promise(done=>finishChoice=done)},
    // Allow the main entrance and front lounge. Avoid showing unfinished
    // rooms if someone sprints ahead or the network goes away.
    waiting(p){return p.y>10.25 || (p.x>5.1 && p.y>9.6)}

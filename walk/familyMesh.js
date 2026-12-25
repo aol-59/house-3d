@@ -1,0 +1,1 @@
+window.familyMesh=JSON.parse(window.familyMeshParts.join(""));delete window.familyMeshParts;

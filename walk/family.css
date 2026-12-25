@@ -1,0 +1,31 @@
+#comparison #familyGuide{display:flex;gap:5px;align-items:center;justify-content:center;padding-inline:11px}
+#comparison #comfort[aria-busy]{opacity:1}
+#familyPanel{width:min(540px,94vw);max-height:85dvh;box-sizing:border-box;padding:0 18px 18px;border:1px solid #d6ddd6;border-radius:22px;color:#193d37;background:#fbfaf5;text-align:start;font:14px/1.45 system-ui;overscroll-behavior:contain}
+#familyPanel::backdrop{background:#0a1c2159;backdrop-filter:blur(3px)}
+#familyPanel .familyTop{display:flex;position:sticky;top:0;background:inherit;align-items:center;justify-content:space-between;padding:14px 0 7px}
+#familyPanel :is(h2,h3,p){margin:0 0 9px}
+#familyPanel h2{margin:0;font:650 20px system-ui}
+#familyPanel h3{font:650 16px system-ui;margin-top:16px}
+#familyPanel p{color:#47615b;font-size:13px}
+#familyPanel button{border:1px solid #d7e0d9;border-radius:12px;background:white;color:#1e4940;font:500 14px/1.4 system-ui;padding:9px;text-align:inherit;min-width:0}
+#familyPanel #familyClose{font:22px/1 system-ui;padding:7px 11px;border-radius:50%}
+#familyPanel button:is(:hover,:focus-visible,[aria-pressed=true]){background:#20554e;color:#fff}
+.familyGrid,.familyModes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#familyPanel small{display:block;font-size:12px;opacity:.82}
+#familyPanel .familyModes{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px}
+#familyPanel .familyModes button{text-align:center}
+@media(max-width:900px){#comparison #familyGuide span{display:none}#comparison #familyGuide{padding-inline:8px}#comparison button{padding-inline:8px;font-size:12px}}
+@media(max-width:520px){body #comparison{left:50%;right:auto;transform:translateX(-50%);max-width:calc(100vw - 16px);bottom:75px}body #comparison button{padding-inline:7px}body #doorAction{bottom:128px}body #speedNotice{bottom:180px}#familyPanel{padding-inline:12px}}
+#familyPanel .familyNote{font-size:12px;margin-top:10px}
+#familyPanel .familyGrid button:last-child:nth-child(odd){grid-column:1/-1}
+#familyPanel .familyModes [aria-pressed=true]{box-shadow:inset 0 0 0 2px #eac581}
+#familyPanel button:hover:not([aria-pressed=true]){color:#19483e;background:#e8f0ea}
+#familyPanel summary{cursor:pointer;font-weight:650;color:#20554e;padding-block:10px}
+#familyMarker{position:fixed;top:50%;left:50%;transform:translate(-50%,30px);background:#163c36f5;color:white;padding:8px 12px;border-radius:15px;pointer-events:none;z-index:2;text-align:center;max-width:76vw;width:max-content}
+#familyMarker::before{content:"";position:absolute;top:-30px;left:50%;transform:translate(-50%,-50%);width:34px;height:34px;border:2px solid #ffdb8b;border-radius:50%;box-shadow:0 0 0 3px #163c36bb}
+/* Leave the middle of the floor clear for projected furniture measurements. */
+@media(max-width:520px){
+ body:has(#measure.pieceMode:not([hidden])) #comparison{bottom:75px;right:8px;left:auto;transform:none}
+
+ body:has(#measure.pieceMode:not([hidden])) #doorAction{bottom:128px}
+}

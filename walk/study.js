@@ -216,7 +216,7 @@ function createStudy(dimFor=()=>1){
  }
  function update(){
   slidePositions();
-  const f=layout===originalRoom?null:fields.get(layout===furnished?circuitMap:window.emptyWalk.circuitMap);
+  const f=layout===originalRoom?null:fields.get(layout===furnished?(layout.circuitMap||circuitMap):window.emptyWalk.circuitMap);
   if(f!==activeField){activeField=f;room='';solo=null}
   $('meterOpen').hidden=$('meterShortcut').hidden=!f;
   if(!opened)return;
