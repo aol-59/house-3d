@@ -44,7 +44,7 @@ if(typeof module!=='undefined')module.exports=RiyadhSun;
 // A shared depth atlas sees the whole plot from the sun. Meshes share vertex
 // buffers with the walk. Only a sun/scene change needs another depth pass.
 function installSunShadows(renderer){
- const size=Math.min(renderer.capabilities.maxTextureSize,matchMedia('(pointer:coarse)').matches?1536:2048);
+ const size=Math.min(renderer.capabilities.maxTextureSize,matchMedia('(pointer:coarse)').matches?2048:3072);
  const camera=new THREE.OrthographicCamera(-18,18,18,-18,.5,79.5);
  const center=new THREE.Vector3(4,5,-10);
  const depth=new THREE.DepthTexture(size,size,THREE.UnsignedIntType);
@@ -53,7 +53,78 @@ function installSunShadows(renderer){
  const casters=new THREE.Scene(),flat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide,colorWrite:false});
  const uniforms={sunMap:{value:depth},sunVP:{value:new THREE.Matrix4()},sunDir:{value:new THREE.Vector3()},
   sunColor:{value:new THREE.Vector3()},sunLevel:{value:0},sunTexel:{value:1/size},skyGain:{value:1}};
- let lastLayout=null,links=[],changed=true;
+ let lastLayout=null,links=[],changed=true,additional=null,revision=0,cacheKey='';
+ const masks=new Map(),localLens=new THREE.PerspectiveCamera(148,1,.065,6.3);
+ let localTarget;
+ camera.layers.enable(1);localLens.layers.set(1);
+ Object.assign(uniforms,{castIds:{value:new THREE.Vector3()},castDepth:{value:null},
+  castVP:{value:Array.from({length:3},()=>new THREE.Matrix4())}});
+ function additions(group){
+  additional=group;lastLayout=null;revision++;
+ }
+ // Only the editable pieces require an extra pass. Baked fixtures retain
+ // the independently traced visibility of the base layout.
+ function localShadows(){
+  const ids=uniforms.castIds.value;
+  if(!additional?.visible||!additional.children.length||!study.current||sunClock?.natural){
+   ids.set(0,0,0);cacheKey='';return;
+  }
+  const scores=new Map(),bounds=[];
+  for(const item of additional.children){
+   const p=item.position;
+   if(Math.abs(p.y-floor*stairs.H)>.55)continue;
+   const box=new THREE.Box3();
+   for(const child of item.children)if(!child.material.transparent)box.expandByObject(child);
+   bounds.push(box);
+   for(const f of study.current.list){
+    if(!power[f.room]||!study.current.gain(f.room,f)||f.src.length!==1)continue;
+    const [u,v,z,lm,kind]=f.src[0],dz=z-p.y;
+    if(dz<1.25||dz>3.25||kind===4)continue;
+    const d2=(p.x-u)**2+(p.z+v)**2;
+    if(d2>15)continue;
+    const score=lm*dz/(dz*dz+d2)**1.5*(f.room===item.userData.zone?2:1);
+    scores.set(f,Math.max(scores.get(f)||0,score));
+   }
+  }
+  const lamps=[...scores.keys()].sort((a,b)=>scores.get(b)-scores.get(a)).slice(0,3);
+  const key=[revision,...lamps.map(f=>f.id)].join('.');
+  if(key===cacheKey)return;
+  cacheKey=key;ids.set(0,0,0);
+  if(!lamps.length)return;
+  const dim=512;
+  if(!localTarget){
+   const tex=new THREE.DepthTexture(dim*3,dim,THREE.UnsignedIntType);
+   tex.minFilter=tex.magFilter=THREE.NearestFilter;
+   localTarget=new THREE.WebGLRenderTarget(dim*3,dim,{depthTexture:tex});
+   uniforms.castDepth.value=tex;
+  }
+  const prior=renderer.getRenderTarget(),auto=renderer.autoClear;
+  try{
+   renderer.autoClear=false;renderer.setRenderTarget(localTarget);renderer.clear();
+   lamps.forEach((lamp,i)=>{
+    const [u,v,z]=lamp.center;
+    ids.setComponent(i,lamp.id);
+    // Fit each depth tile to the actual caster bounds rather than spreading
+    // the texels over the whole cone of a wide downlight.
+    let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
+    for(const box of bounds){
+     if(box.min.y>=z-.1)continue;
+     for(const y of [box.min.y,box.max.y]){
+      const dz=Math.max(.1,z-y);
+      l=Math.min(l,(box.min.x-u)/dz);r=Math.max(r,(box.max.x-u)/dz);
+      b=Math.min(b,(-box.max.z-v)/dz);t=Math.max(t,(-box.min.z-v)/dz);
+     }
+    }
+    const near=localLens.near;
+    localLens.projectionMatrix.makePerspective(near*(l-.04),near*(r+.04),near*(t+.04),near*(b-.04),near,localLens.far);
+    localLens.projectionMatrixInverse.copy(localLens.projectionMatrix).invert();
+    localLens.position.set(u,z,-v);localLens.rotation.x=-Math.PI/2;localLens.updateMatrixWorld();
+    uniforms.castVP.value[i].multiplyMatrices(localLens.projectionMatrix,localLens.matrixWorldInverse);
+    localTarget.viewport.set(i*dim,0,dim,dim);renderer.setRenderTarget(localTarget);
+    renderer.render(casters,localLens);
+   });
+  }finally{renderer.autoClear=auto;renderer.setRenderTarget(prior)}
+ }
  function aim(s){
   const {sunDir,sunLevel,sunColor,skyGain}=uniforms;
   const step=THREE.MathUtils.smoothstep;
@@ -64,13 +135,20 @@ function installSunShadows(renderer){
   skyGain.value=.42+.58*step(s.alt,-3,36);
   changed=true;
  }
- function link(source){
-  const proxy=new THREE.Mesh(source.geometry,flat);
+ function link(source,extra=false){
+  let mat=flat;
+  if(extra===true&&source.userData.cutout){
+   const mask=source.userData.cutout;
+   if(!masks.has(mask))masks.set(mask,new THREE.MeshBasicMaterial({side:THREE.DoubleSide,colorWrite:false,alphaMap:mask,alphaTest:.43}));
+   mat=masks.get(mask);
+  }
+  const proxy=new THREE.Mesh(source.geometry,mat);
+  if(extra===true)proxy.layers.set(1);
   proxy.matrixAutoUpdate=false;proxy.frustumCulled=false;casters.add(proxy);
   links.push({source,proxy});
  }
  function render(){
-  if(!uniforms.sunLevel.value&&lastLayout)return;
+
   if(lastLayout!==layout){
    casters.clear();links=[];lastLayout=layout;changed=true;
    for(const o of layout.objects){
@@ -78,14 +156,17 @@ function installSunShadows(renderer){
    }
    if(layout!==originalRoom)privacy.stage.children.forEach(link);
    privacy.rollerStage.children.forEach(link);
+   if(layout===furnished&&additional)additional.traverse(o=>{if(o.isMesh&&!o.material.transparent)link(o,true)});
+   cacheKey='';
   }
   for(const {source,proxy} of links){
-   if(source.matrixAutoUpdate)source.updateMatrix();
-   if(!source.matrix.equals(proxy.matrix)||source.visible!==proxy.visible){
-    proxy.matrix.copy(source.matrix);proxy.matrixWorldNeedsUpdate=true;proxy.visible=source.visible;changed=true;
+   source.updateWorldMatrix(true,false);
+   if(!source.matrixWorld.equals(proxy.matrix)||source.visible!==proxy.visible){
+    proxy.matrix.copy(source.matrixWorld);proxy.matrixWorldNeedsUpdate=true;proxy.visible=source.visible;changed=true;
    }
   }
-  if(!changed)return;
+  localShadows();
+  if(!changed||!uniforms.sunLevel.value)return;
   const dir=uniforms.sunDir.value;
   camera.position.copy(center).addScaledVector(dir,40);
   camera.up.set(0,0,-1);camera.lookAt(center);camera.updateMatrixWorld();
@@ -100,9 +181,37 @@ function installSunShadows(renderer){
   try{renderer.render(casters,camera)}finally{renderer.setRenderTarget(previous)}
   changed=false;
  }
- return {uniforms,aim,render};
+ return {uniforms,aim,render,additions};
 }
 
+// A small comparison filter softens the silhouette of moved furniture.
+const localShadowShader=`
+ #if defined(LOCAL_LIGHTS)
+ uniform vec3 castIds;
+ uniform sampler2D castDepth;
+ uniform mat4 castVP[3];
+ vec3 castValues;
+ float localVisibility(int i,vec3 p){
+  if(castIds[i]<.5)return 1.;
+  vec4 loc=castVP[i]*vec4(p,1.);
+  if(loc.w<.08)return 1.;
+  vec3 s=loc.xyz/loc.w*.5+.5;
+  if(s.z>1.||any(greaterThan(abs(s.xy-.5),vec2(.494))))return 1.;
+  vec2 cell=s.xy*512.-.5,f=fract(cell),r=1.-f;
+  vec2 a=r*r*r/6.,d=f*f*f/6.,b=(4.-6.*f*f+3.*f*f*f)/6.,c=1.-a-b-d;
+  vec4 wx=vec4(a.x,b.x,c.x,d.x),wy=vec4(a.y,b.y,c.y,d.y);
+  float shade=0.;
+  for(int j=0;j<4;j++)for(int k=0;k<4;k++){
+   vec2 uv=(floor(cell)+vec2(float(j),float(k))-.5)/512.;
+   shade+=wx[j]*wy[k]*step(s.z-.00019,texture2D(castDepth,vec2((uv.x+float(i))/3.,uv.y)).x);
+  }
+  return .21+.79*shade;
+ }
+ float castVisibility(float id){
+  return id==castIds.x?castValues.x:id==castIds.y?castValues.y:id==castIds.z?castValues.z:1.;
+ }
+ #endif
+`;
 const sunShader=`
  uniform sampler2D sunMap;
  uniform mat4 sunVP;
@@ -120,16 +229,20 @@ const sunShader=`
   vec2 slope=clamp(-plane.xy/min(plane.z,-.01),vec2(-2.),vec2(2.));
   vec2 grid=p.xy/sunTexel-.5;
   vec2 frac=fract(grid);
+  // Cubic B-spline weights give a continuous penumbra across depth pixels.
+  // Evaluate each depth comparison on the receiver plane before filtering.
+  vec2 r=1.-frac;
+  vec2 w0=r*r*r/6.,w3=frac*frac*frac/6.;
+  vec2 w1=(4.-6.*frac*frac+3.*frac*frac*frac)/6.;
+  vec2 w2=1.-w0-w1-w3;
+  vec4 wx=vec4(w0.x,w1.x,w2.x,w3.x),wy=vec4(w0.y,w1.y,w2.y,w3.y);
   float lit=0.;
-  for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){
-   vec2 d=vec2(float(i),float(j))-frac;
-   vec2 w=max(vec2(0.),vec2(1.5)-abs(d));
-   vec2 delta=d*sunTexel;
+  for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+   vec2 delta=(vec2(float(i),float(j))-1.-frac)*sunTexel;
    float depth=texture2D(sunMap,p.xy+delta).r;
-   lit+=w.x*w.y*step(p.z+dot(slope,delta)-.000065,depth);
+   lit+=wx[i]*wy[j]*step(p.z+dot(slope,delta)-.000065,depth);
   }
-  vec2 total=vec2(2.)+abs(frac-.5);
-  return lit/(total.x*total.y);
+  return lit;
  }`;
 
 function installSunClock(shadows){

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta name="robots" content="noindex,nofollow,noarchive"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="walk/measures.css?v=53690c1e51f5"><title>House tour · Terrace lounge and street suite</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="walk/measures.css?v=aab1065ad28a"><title>House tour · Terrace lounge and street suite</title>
 <style>
 body{margin:0;background:#f2eee7;font:14px system-ui;color:#223b39;overflow:hidden}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 25px;height:62px;background:#faf8f3}header a{color:inherit}strong{font:24px Georgia}
@@ -42,8 +42,8 @@ body.night{background:#101822;color:#f3eadb;color-scheme:dark}
 @media(max-width:510px){#lighting button{padding:8px 10px}#lighting span{display:none}}
 @media(max-width:370px){header nav{gap:4px}#lighting button{padding:7px}header a::before{content:"Tour"}header{padding:0 6px}#room{font-size:12px}}
 </style>
-<link rel="stylesheet" href="walk/switches.css?v=53690c1e51f5">
-<link rel="stylesheet" href="walk/language.css?v=53690c1e51f5"><link rel="stylesheet" href="walk/solar.css?v=53690c1e51f5"><script src="walk/language.js?v=53690c1e51f5"></script>
+<link rel="stylesheet" href="walk/switches.css?v=aab1065ad28a">
+<link rel="stylesheet" href="walk/language.css?v=aab1065ad28a"><link rel="stylesheet" href="walk/solar.css?v=aab1065ad28a"><script src="walk/language.js?v=aab1065ad28a"></script>
 <header><strong>House tour</strong><select id="room" aria-label="Choose floor and starting point"></select><nav><a href="Tour.html" aria-label="Rendered tour">Rendered tour ↗</a>
 <div id="lighting" role="group" aria-label="House lighting">
 <button id="day" aria-label="Day" aria-pressed="true" title="Day · N to switch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>Day</span></button>
@@ -85,7 +85,7 @@ body.night{background:#101822;color:#f3eadb;color-scheme:dark}
  <legend style="font-size:13px;padding:0 6px">Majlis privacy</legend>
  <button id="entryDrape" style="display:block;width:100%;font-size:13px;padding:8px 4px"></button>
  <button id="familyDrape" style="display:block;width:100%;font-size:13px;margin-top:4px;padding:8px 4px"></button>
-</fieldset><button id="dimensions" style="width:100%;margin-bottom:8px" aria-pressed="true">Room dimensions</button><button id="clean" style="width:100%;margin-bottom:8px" aria-keyshortcuts="V" aria-pressed="false">Hide overlays · V</button>
+</fieldset><button id="stillMode" style="width:100%;margin-bottom:8px" aria-pressed="true">Photo quality when still</button><button id="dimensions" style="width:100%;margin-bottom:8px" aria-pressed="true">Room dimensions</button><button id="clean" style="width:100%;margin-bottom:8px" aria-keyshortcuts="V" aria-pressed="false">Hide overlays · V</button>
 <button id="furniture" aria-pressed="true" aria-keyshortcuts="F" style="width:100%;margin-bottom:10px">Hide furniture · F</button>
 <label for="speed">Walking speed <output id="speedVal" for="speed"></output></label>
 <input id="speed" type="range" min="0.5" max="5" value="1" step="0.5">
@@ -170,10 +170,10 @@ body:has(#settings:not([hidden])) #comparison{display:none}
  <path d="M1.27 24.91H.10V21.19H2.52V24.91H2.18M.1 22.51H1.2M2.02 22.51H2.52"/></g><path id="measurePlan" fill="none" stroke="#df883a" stroke-width=".067"/><path id="route" fill="none" stroke="#00736c" stroke-width=".145" stroke-dasharray=".30 .18" stroke-linejoin="round" opacity=".79"/><g id="marker"><path fill="#0b8d86" opacity=".54" d="M0 0L-1.96 -3H1.96Z"/><circle r=".48" fill="#b34e22" stroke="white" stroke-width=".12"/></g></svg>
 <footer><span>W / S tilt &nbsp; · &nbsp; R level &nbsp; · &nbsp; Shift faster<br>↑ ↓ walk &nbsp; · &nbsp; ← → turn &nbsp; · &nbsp; A / D sidestep</span><div class="moveButtons"><button data-k="a" aria-label="Left">←</button><button data-k="arrowup" aria-label="Forward">↑</button><button data-k="arrowdown" aria-label="Back">↓</button><button data-k="d" aria-label="Right">→</button><button id="reset">Reset</button><button id="guide" aria-pressed="true">Route</button></div><span>Drag to look around<br>+ / − speed · <output id="pace">1×</output></span></footer>
 <div id="fallback">Loading the model. This view needs WebGL.<br><br><a href="Tour.html">Open the rendered tour</a></div>
-<script src="walk/privacy.js?v=53690c1e51f5"></script><script src="walk/furniture-data.js?v=53690c1e51f5"></script><script src="walk/majlis-sizes.js?v=53690c1e51f5"></script><script src="walk/measures.js?v=53690c1e51f5"></script><script src="walk/media.js?v=53690c1e51f5"></script><script src="walk/mirror.js?v=53690c1e51f5"></script><script src="walk/doors.js?v=53690c1e51f5"></script><script src="walk/partition.js?v=53690c1e51f5"></script><script src="walk/three.min.js?v=53690c1e51f5"></script><script src="walk/navigation-data.js?v=53690c1e51f5"></script><script src="walk/surfaces.js?v=53690c1e51f5"></script><script src="walk/daylight-0.js?v=53690c1e51f5"></script><script src="walk/daylight-1.js?v=53690c1e51f5"></script><script src="walk/daylight-2.js?v=53690c1e51f5"></script><script src="walk/daylight-3.js?v=53690c1e51f5"></script><script src="walk/daylight-4.js?v=53690c1e51f5"></script><script src="walk/daylight-5.js?v=53690c1e51f5"></script><script src="walk/daylight-6.js?v=53690c1e51f5"></script><script src="walk/daylight-7.js?v=53690c1e51f5"></script><script src="walk/daylight-8.js?v=53690c1e51f5"></script><script src="walk/daylight-9.js?v=53690c1e51f5"></script><script src="walk/daylight-10.js?v=53690c1e51f5"></script><script src="walk/daylight.js?v=53690c1e51f5"></script><script src="walk/switches.js?v=53690c1e51f5"></script><script src="walk/solar.js?v=53690c1e51f5"></script><script src="walk/interior.js?v=53690c1e51f5"></script><script src="walk/navigation.js?v=53690c1e51f5"></script>
+<script src="walk/privacy.js?v=aab1065ad28a"></script><script src="walk/furniture-data.js?v=aab1065ad28a"></script><link rel="stylesheet" href="walk/study.css?v=aab1065ad28a"><script src="walk/study.js?v=aab1065ad28a"></script><script src="walk/majlis-sizes.js?v=aab1065ad28a"></script><script src="walk/measures.js?v=aab1065ad28a"></script><script src="walk/media.js?v=aab1065ad28a"></script><script src="walk/mirror.js?v=aab1065ad28a"></script><script src="walk/doors.js?v=aab1065ad28a"></script><script src="walk/partition.js?v=aab1065ad28a"></script><script src="walk/three.min.js?v=aab1065ad28a"></script><script src="walk/navigation-data.js?v=aab1065ad28a"></script><script src="walk/surfaces.js?v=aab1065ad28a"></script><script src="walk/natural_walnut_veneer.js?v=aab1065ad28a"></script><script src="walk/marble_01.js?v=aab1065ad28a"></script><script src="walk/rough_linen.js?v=aab1065ad28a"></script><script src="walk/wool_boucle.js?v=aab1065ad28a"></script><script src="walk/poly_wool_herringbone.js?v=aab1065ad28a"></script><script src="walk/photo.js?v=aab1065ad28a"></script><script src="walk/daylight-0.js?v=aab1065ad28a"></script><script src="walk/daylight-1.js?v=aab1065ad28a"></script><script src="walk/daylight-2.js?v=aab1065ad28a"></script><script src="walk/daylight-3.js?v=aab1065ad28a"></script><script src="walk/daylight-4.js?v=aab1065ad28a"></script><script src="walk/daylight-5.js?v=aab1065ad28a"></script><script src="walk/daylight-6.js?v=aab1065ad28a"></script><script src="walk/daylight-7.js?v=aab1065ad28a"></script><script src="walk/daylight-8.js?v=aab1065ad28a"></script><script src="walk/daylight-9.js?v=aab1065ad28a"></script><script src="walk/daylight-10.js?v=aab1065ad28a"></script><script src="walk/daylight-11.js?v=aab1065ad28a"></script><script src="walk/daylight-12.js?v=aab1065ad28a"></script><script src="walk/daylight.js?v=aab1065ad28a"></script><script src="walk/switches.js?v=aab1065ad28a"></script><script src="walk/solar.js?v=aab1065ad28a"></script><script src="walk/interior.js?v=aab1065ad28a"></script><script src="walk/navigation.js?v=aab1065ad28a"></script>
 <script>
 const $=id=>document.getElementById(id),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(48,1,.025,75);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.outputColorSpace=THREE.SRGBColorSpace;
 const canvas=renderer.domElement;document.querySelector('main').append(canvas);
 function unpack(s){return Uint8Array.from(atob(s),x=>x.charCodeAt(0))}
 let lightReady=false;
@@ -181,7 +181,8 @@ let lightReady=false;
 const tint=new Float32Array(96).fill(1);
 const power=new Float32Array(32);power.fill(1,1,zones.length+1);
 const lights=houseSwitches(power,()=>{dirty=true});
-const sunShadows=installSunShadows(renderer);let sunClock;
+const study=createStudy();const sunShadows=installSunShadows(renderer);let sunClock;
+const photo=installPhoto(renderer,camera,scene);
 const firstObject=scene.children.length;
 let illuminate=installInterior(scene,power,tint,()=>{lightReady=true;dirty=true},{bakedLight,nightLight,circuitMap,daylight,glowPoints,sconces,lantern});
 const furnished={objects:scene.children.slice(firstObject),illuminate};
@@ -293,6 +294,9 @@ function fit(){
  camera.aspect=width/height;
  const half=THREE.MathUtils.degToRad(angle/2);
  camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(half)/Math.max(1,camera.aspect)));
+ const budget=matchMedia('(pointer:coarse)').matches?1650000:4300000;
+ const density=Math.min(2,Math.max(1.25,devicePixelRatio),Math.sqrt(budget/(width*height)));
+ photo.resize(density);
  camera.updateProjectionMatrix();renderer.setSize(width,height);dirty=true;
  // Indicate the current horizontal viewing angle on the mini plan.
  const edge=3*Math.tan(half)*Math.min(1,camera.aspect);
@@ -347,7 +351,7 @@ function loadLayoutFile(path){
 }
 async function bareLayout(){
  // Independent light maps remove all furniture shadows, including at night.
- await Promise.all([loadLayoutFile('walk/empty-0.js?v=53690c1e51f5'),loadLayoutFile('walk/empty-1.js?v=53690c1e51f5'),loadLayoutFile('walk/empty-2.js?v=53690c1e51f5'),loadLayoutFile('walk/empty-3.js?v=53690c1e51f5')]);await loadLayoutFile('walk/empty.js?v=53690c1e51f5');await loadLayoutFile('walk/empty-navigation.js?v=53690c1e51f5');
+ await Promise.all([loadLayoutFile('walk/empty-0.js?v=aab1065ad28a'),loadLayoutFile('walk/empty-1.js?v=aab1065ad28a'),loadLayoutFile('walk/empty-2.js?v=aab1065ad28a'),loadLayoutFile('walk/empty-3.js?v=aab1065ad28a'),loadLayoutFile('walk/empty-4.js?v=aab1065ad28a')]);await loadLayoutFile('walk/empty.js?v=aab1065ad28a');await loadLayoutFile('walk/empty-navigation.js?v=aab1065ad28a');
  const data=window.emptyWalk;
  const temp=new THREE.Group();
  let illuminate;
@@ -365,7 +369,7 @@ function safePosition(next,state){
  return null;
 }
 async function originalLayout(){
- await Promise.all([loadLayoutFile('walk/original-0.js?v=53690c1e51f5'),loadLayoutFile('walk/original-1.js?v=53690c1e51f5'),loadLayoutFile('walk/original-2.js?v=53690c1e51f5'),loadLayoutFile('walk/original-3.js?v=53690c1e51f5'),loadLayoutFile('walk/original-4.js?v=53690c1e51f5'),loadLayoutFile('walk/original-5.js?v=53690c1e51f5')]);await loadLayoutFile('walk/original.js?v=53690c1e51f5');
+ await Promise.all([loadLayoutFile('walk/original-0.js?v=aab1065ad28a'),loadLayoutFile('walk/original-1.js?v=aab1065ad28a'),loadLayoutFile('walk/original-2.js?v=aab1065ad28a'),loadLayoutFile('walk/original-3.js?v=aab1065ad28a'),loadLayoutFile('walk/original-4.js?v=aab1065ad28a'),loadLayoutFile('walk/original-5.js?v=aab1065ad28a')]);await loadLayoutFile('walk/original.js?v=aab1065ad28a');
  const temp=new THREE.Group(),data=window.previousLayout;
  let illuminate;
  await new Promise(resolve=>{illuminate=installInterior(temp,power,tint,resolve,data)});
@@ -412,7 +416,7 @@ const privacy=installPrivacy();
 const openAt=new URLSearchParams(location.search);
 if(openAt.get('divider')==='open')doorsUI.doors[0].goal=doorsUI.doors[0].value=1;
 menu.value=openAt.has('street')?'0':({entry:'5',wall:'6',window:'7',lobby:'8',bed:'9',bath:'10',store:'11',dress:'16',tv:'22',sofa:'23',majlis:'24',seated:'25',driverDoor:'26',driver:'27',driverBath:'28',gaming:'21',living5:'18',sofa5:'29',glass:'30',majlisTV:'31',stair1:'32',stair2:'33',front:'1',living:'3',frontMajlis:'3',dining:'34',kitchen:'4',tree:'35'})[openAt.get('room')]||'0';
-applyView();start();sunClock=installSunClock(sunShadows);addEventListener('resize',fit);
+applyView();start();sunClock=installSunClock(sunShadows);study.install();photo.label();addEventListener('resize',fit);
 addEventListener('houselanguage',()=>{dirty=true});
 let drag=null;
 const initial=new URLSearchParams(location.search);
@@ -493,10 +497,10 @@ function tick(now){
   dirty=true;
  }
  
- if(dirty && lightReady){if(seated&&menu.value==="25")camera.position.set(1.904,1.17,-7.234);else camera.position.set(x,h,-y);camera.rotation.set(pitch,-yaw,0,'YXZ');measures.draw();sunShadows.render();illuminate(x,y,h,blend);
+ if(dirty && lightReady){photo.cancel(now);if(seated&&menu.value==="25")camera.position.set(1.904,1.17,-7.234);else camera.position.set(x,h,-y);camera.rotation.set(pitch,-yaw,0,'YXZ');study.update();measures.draw();sunShadows.render();illuminate(x,y,h,blend);
  $('plan').setAttribute('viewBox',y<0?'0 0 8 31':'0 0 8 25');
  $('marker').setAttribute('transform','translate('+x+' '+(25-y)+') rotate('+(yaw*180/Math.PI)+')');
- drawMirror();renderer.render(scene,camera);dirty=false;$('fallback').hidden=true}
+ drawMirror();renderer.render(scene,camera);dirty=false;$('fallback').hidden=true}else photo.refine(now);
  requestAnimationFrame(tick)
 }
 requestAnimationFrame(tick);

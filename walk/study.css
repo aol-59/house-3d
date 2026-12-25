@@ -1,0 +1,22 @@
+#meterOpen,#meterShortcut{width:100%;margin:4px 0 9px}
+#lightPanel #meterShortcut{background:#226159;color:white;flex-shrink:0}
+body.meterOpen :is(#measure,#roomRulers),body.clean #luxPanel,body:has(#settings:not([hidden]),#sunPanel:not([hidden]),#lightPanel:not([hidden]),#finder:not([hidden]),#focusCard:not([hidden]),#home:not([hidden])) #luxPanel{display:none}
+#luxPanel{position:absolute;z-index:2;left:14px;top:131px;width:240px;box-sizing:border-box;max-width:calc(100vw - 28px);max-height:calc(100dvh - 210px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:12px 13px;background:#102832f5;border:1px solid #fdfbf735;color:#fffaf0;border-radius:14px;box-shadow:0 6px 22px #0002;font:12px/1.35 system-ui}
+#luxPanel :is(.luxTop,.luxFigure,.luxScale,.luxRow,label){display:flex;align-items:center;justify-content:space-between;gap:6px}
+#luxPanel strong{font-size:15px}
+#luxPanel button,#luxPanel select{background:#28454d;border:1px solid #fff3;border-radius:7px;cursor:pointer;color:white;font:600 12px system-ui;padding:7px 4px}
+#luxPanel .luxRow button{flex:1}
+#luxPanel button:is(:hover,[aria-pressed=true]){background:#216859}
+#luxPanel #luxClose{padding:0 6px;font-size:18px;background:transparent}
+#luxPanel select{width:100%;max-width:none;color:#113537;background:#f5f0e5;margin-bottom:6px}
+#luxPanel #luxLamp{background:#24544e;color:white}
+.luxFigure b{font-size:31px;line-height:1.15;color:#ffdf99;font-variant-numeric:tabular-nums}
+.luxFigure span{margin-inline-start:auto;text-align:end;font-size:11px}
+.luxMeta,#luxAt,#luxPanel small{color:#c1d5d4;font-size:11px}
+.luxMeta,#luxPanel label,#luxHint{display:block;margin:7px 0 2px}
+#luxGrid{display:block;width:100%;background:#081b25;border-radius:7px;margin-top:7px;cursor:crosshair}
+.luxScale{margin:4px 0 7px;font-size:10px}
+.luxScale i{height:5px;flex:1;border-radius:4px;background:linear-gradient(90deg,#122a39,#206a73,#60a68a,#efb759,#fff6c1)}
+#luxValue{color:#ffdf99}
+#luxPanel input{width:100%;accent-color:#ffdf99;margin:3px 0 8px}
+@media(max-width:630px),(max-height:720px){#luxPanel{left:8px;top:118px;max-height:calc(100dvh - 195px);width:204px;padding:9px}#luxPanel button,#luxPanel select{font-size:11px}#luxGrid{max-height:96px}}

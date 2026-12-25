@@ -7,13 +7,14 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   return bytes;
  }
  const night={value:0};
+ const measured=!!circuitMap.catalog,lightingField=measured?study.field(circuitMap):null;
  let loaded=0;
  const textureCache=new Map();
  function loadSurface(key){
   if(!textureCache.has(key)){
    textureCache.set(key,surfaces[key].map((url,i)=>{
     const tex=new THREE.TextureLoader().load(url,()=>{if(typeof dirty!=="undefined")dirty=true});
-    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;
+    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
     if(i===0)tex.colorSpace=THREE.SRGBColorSpace;
     return tex;
    }));
@@ -32,12 +33,16 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   'Honey and charcoal':['wool_boucle',1.65]
  };
  function atlas(src){
-  const tex=new THREE.TextureLoader().load(src,()=>{if(++loaded===3)ready()});
+  const tex=new THREE.TextureLoader().load(src,()=>{if(++loaded===(circuitMap.fine?5:measured?4:3))ready()});
   tex.flipY=false;tex.generateMipmaps=false;tex.minFilter=tex.magFilter=THREE.LinearFilter;
   return tex;
  }
  const lightTex=atlas(bakedLight),nightTex=atlas(nightLight);
- const circuits=atlas(circuitMap);
+ const circuits=atlas(measured?circuitMap.first:circuitMap);
+ const precisionMap=circuitMap.fine?atlas(circuitMap.fine):circuits;
+ precisionMap.minFilter=precisionMap.magFilter=THREE.NearestFilter;
+ const extra=measured?atlas(circuitMap.second):circuits;
+ extra.minFilter=extra.magFilter=THREE.NearestFilter;
  circuits.minFilter=circuits.magFilter=THREE.NearestFilter;
  const switches={value:power},noLamps=new Float32Array(power.length);
  const sky=new THREE.Mesh(new THREE.SphereGeometry(54,32,16),new THREE.ShaderMaterial({
@@ -77,21 +82,64 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  const electric=`
  uniform float switches[32];
  uniform vec3 colors[32];
- vec3 energy(float word){
+ #ifdef LOCAL_LIGHTS
+ uniform sampler2D lightState;
+ uniform vec4 slides[6];
+ bool shut(vec3 p,vec3 q,vec4 d){
+  if((p.y-d.x)*(q.y-d.x)>=0.)return false;
+  float f=(d.x-p.y)/(q.y-p.y);
+  float a=mix(p.x,q.x,f);
+  return a>=d.y&&a<=d.z&&mix(p.z,q.z,f)<d.w;
+ }
+ bool screened(vec3 pos,vec3 bulb){
+  // Door coordinates are plan metres. Glazing transmits direct light.
+  if(pos.z<3.3&&bulb.z<3.3){
+   if(pos.y<3.9||bulb.y<3.9){
+    if(shut(pos,bulb,slides[3])||shut(pos,bulb,slides[4]))return true;
+   }else if(pos.y>21.9||bulb.y>21.9){
+    if(shut(pos,bulb,slides[1])||shut(pos.yxz,bulb.yxz,slides[2]))return true;
+   }else if((pos.y-slides[0].x)*(bulb.y-slides[0].x)<0.){
+    float k=(slides[0].x-pos.y)/(bulb.y-pos.y);
+    vec3 cut=mix(pos,bulb,k);
+    if(cut.z<slides[0].w&&cut.x>=.64&&cut.x<=4.36&&abs(cut.x-slides[0].y)>=slides[0].z)return true;
+   }
+  }
+  if(pos.z>6.6&&bulb.z>6.6&&shut(pos,bulb,slides[5]))return true;
+  return false;
+ }
+ vec3 energy(float word,vec3 point){
+  if(word<.5)return vec3(0.);
+  float x=(floor(word/32.)+.5)/128.;
+  vec3 color=texture2D(lightState,vec2(x,.25)).xyz;
+  if(max(color.r,max(color.g,color.b))==0.)return vec3(0.);
+  vec3 bulb=texture2D(lightState,vec2(x,.75)).xyz;
+  if(screened(vec3(point.x,-point.z,point.y),bulb))return vec3(0.);
+  #if defined(RECEIVER)
+   if(castIds.x>0.)color*=castVisibility(floor(word/32.));
+  #endif
+  return color*((exp2(mod(word,32.)*.25)-1.)/48.);
+ }
+ #else
+ vec3 energy(float word,vec3 point){
   int id=int(floor(word/128.));
   float q=mod(word,128.)/64.;
   return colors[id]*switches[id]*q*q;
  }
- vec3 powered(vec3 code){
+ #endif
+ vec3 powered(vec3 code,vec3 point){
   vec3 b=floor(code*255.+.5);
-  return energy(16.*b.x+floor(b.y/16.))+energy(256.*mod(b.y,16.)+b.z);
+  return energy(16.*b.x+floor(b.y/16.),point)+energy(256.*mod(b.y,16.)+b.z,point);
  }
  varying vec3 electricValue;
  `;
  const vert=electric+`
  attribute vec2 litUV;
+ #ifdef LOCAL_LIGHTS
+  attribute float luminaire;
+  varying float lensGain;
+ #endif
  varying vec2 surfaceUV;
- attribute vec3 bounced,afterDark,circuit;
+ attribute vec3 bounced,afterDark,circuit,circuitExtra;
  uniform float night;
  varying vec3 P,N,lightValue;
  #if __VERSION__ >= 300
@@ -100,15 +148,29 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  varying vec2 lm;
  #endif
  void main(){
-  electricValue=powered(circuit);
+
   surfaceUV=uv;P=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;
 
+  #ifdef LOCAL_LIGHTS
+   vec3 lampRGB=texture2D(lightState,vec2((luminaire+.5)/128.,.25)).rgb;
+   lensGain=max(lampRGB.r,max(lampRGB.g,lampRGB.b));
+  #endif
+  electricValue=powered(circuit,P);
+  #ifdef LOCAL_LIGHTS
+   electricValue+=powered(circuitExtra,P);
+  #endif
   lm=litUV;lightValue=mix(bounced,afterDark,night);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`;
- const frag=electric+sunShader+`
+ const frag='#define RECEIVER\n'+localShadowShader+electric+sunShader+`
  uniform sampler2D lightmap,nightMap,circuitTex;
  uniform float fixture;
+ #ifdef LOCAL_LIGHTS
+  varying float lensGain;
+  #define outputGain lensGain
+ #else
+  #define outputGain fixture
+ #endif
  varying vec2 surfaceUV;
  #ifdef MAPPED
   uniform sampler2D albedoMap,detailMap;
@@ -118,6 +180,24 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  uniform sampler2D noise;
  uniform vec3 pigment;
  uniform float exposure;
+ uniform float still,deck;
+ uniform samplerCube roomProbe;
+ uniform sampler2D stoneMirror;
+ uniform mat4 mirrorVP;
+ uniform vec3 probeAt;
+ vec3 reflectedRoom(vec3 pos,vec3 ray,float blur){
+  // Parallax-correct within a local box around the viewer. Reflect into
+  // a freshly captured environment containing the current fixture states.
+  vec3 extent=vec3(3.6,2.1,3.6);
+  vec3 delta=clamp(pos-probeAt,-extent+.02,extent-.02);
+  vec3 farSide=(extent-sign(ray)*delta)/max(abs(ray),vec3(.0001));
+  vec3 dir=delta+ray*min(farSide.x,min(farSide.y,farSide.z));
+  #if __VERSION__ >= 300
+   return textureLod(roomProbe,dir,blur).rgb;
+  #else
+   return vec3(0.);
+  #endif
+ }
  varying vec3 P,N,lightValue;
  #if __VERSION__ >= 300
  centroid varying vec2 lm;
@@ -125,14 +205,36 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  varying vec2 lm;
  #endif
  // Interpolate decoded energy; packed identifiers cannot be filtered as colour.
+ uniform sampler2D circuitExtraTex;
+ #ifdef SMOOTH_MAP
+ uniform sampler2D precisionTex;
+ vec3 refined(vec3 code,float low,vec3 point){
+  vec3 b=floor(code*255.+.5);
+  float one=16.*b.r+floor(b.g/16.)+floor(low/16.)/16.;
+  float two=256.*mod(b.g,16.)+b.b+mod(low,16.)/16.;
+  return energy(one,point)+energy(two,point);
+ }
+ #endif
+ vec3 localPower(vec2 st){
+  #ifdef SMOOTH_MAP
+   vec2 low=floor(texture2D(precisionTex,st).rg*255.+.5);
+   return refined(texture2D(circuitTex,st).rgb,low.x,P)+refined(texture2D(circuitExtraTex,st).rgb,low.y,P);
+  #else
+  vec3 result=powered(texture2D(circuitTex,st).rgb,P);
+  #ifdef LOCAL_LIGHTS
+   result+=powered(texture2D(circuitExtraTex,st).rgb,P);
+  #endif
+  return result;
+  #endif
+ }
  vec3 sampleCircuits(vec2 uv){
   vec2 cell=uv*4096.-.5;
   vec2 origin=(floor(cell)+.5)/4096.;
   vec2 f=fract(cell),stepUV=vec2(1./4096.,0.);
-  vec3 a=powered(texture2D(circuitTex,origin).rgb);
-  vec3 b=powered(texture2D(circuitTex,origin+stepUV).rgb);
-  vec3 c=powered(texture2D(circuitTex,origin+stepUV.yx).rgb);
-  vec3 d=powered(texture2D(circuitTex,origin+stepUV.xx).rgb);
+  vec3 a=localPower(origin);
+  vec3 b=localPower(origin+stepUV);
+  vec3 c=localPower(origin+stepUV.yx);
+  vec3 d=localPower(origin+stepUV.xx);
   return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
  }
  float pow5(float v){return v*v*v*v*v;}
@@ -150,6 +252,9 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   vec3 an=abs(n);
   vec2 uv=an.y>max(an.x,an.z)?world.xy:vec2(an.x>an.z?world.y:world.x,world.z);
   vec3 E=lm.x>0.?mix(texture2D(lightmap,lm).rgb,texture2D(nightMap,lm).rgb,night):lightValue;
+  #ifdef LOCAL_LIGHTS
+   if(castIds.x>.5)castValues=vec3(localVisibility(0,P),localVisibility(1,P),localVisibility(2,P));
+  #endif
   vec3 bulb=lm.x>0.?sampleCircuits(lm):electricValue;
   E=E*E*4.515625*mix(skyGain,1.,night) + bulb*mix(vec3(.98,.748,.531),vec3(1.,.618,.335),night);
   vec3 base=pigment;
@@ -182,6 +287,11 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    rough=.31;relief=g.b*.00009;
   #elif defined(METAL)
    rough=.26;base*=1.+.045*g.a;
+   #ifdef BRUSHED
+    rough=.48;
+    float brushed=texture2D(noise,uv*vec2(.15,4.5)).a-.5;
+    base*=vec3(.63,.68,.72)*(1.+.12*brushed);
+   #endif
   #elif defined(CERAMIC)
    rough=.22;
   #elif defined(PLASTER)
@@ -204,8 +314,20 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    #endif
    vec3 albedo=texture2D(albedoMap,stMap).rgb;
    vec3 detail=texture2D(detailMap,stMap).rgb;
-   base*=albedo;
-   rough=clamp(detail.b,.21,.95);
+   #ifdef HONED
+    float veins=dot(albedo,vec3(.24,.62,.14));
+    base*=clamp(.61+1.15*veins,.62,1.29);
+   #elif defined(FINISH)
+    float grainValue=dot(albedo,vec3(.26,.61,.13));
+    base*=.67+.83*grainValue;
+   #else
+    base*=albedo;
+   #endif
+   #ifdef HONED
+    rough=clamp(.15+.36*detail.b,.21,.48);
+   #else
+    rough=clamp(detail.b,.21,.95);
+   #endif
    // Derivative tangent frame for real-time normal mapping, including mirrored UVs.
    vec3 q1=dFdx(P),q2=dFdy(P);
    vec2 du=dFdx(stMap),dv=dFdy(stMap);
@@ -213,6 +335,9 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    vec3 T=tp*du.x+bp*dv.x,B=tp*du.y+bp*dv.y;
    float inv=inversesqrt(max(1.e-18,max(dot(T,T),dot(B,B))));
    vec2 xy=detail.rg*2.-1.;
+   #ifdef HONED
+    xy*=.16;
+   #endif
    n=normalize(n*sqrt(max(.045,1.-dot(xy,xy)))+.72*(T*xy.x+B*xy.y)*inv);
    #ifdef TEXTILE
     rough=max(.73,rough);
@@ -242,13 +367,18 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   #endif
   #ifdef PORCELAIN
    // Keep millimetre bevels from turning into black specks at grazing angles.
-   if(lm.x==0.)c=mix(c,base*mix(vec3(.62),vec3(.12,.099,.09),night),.75);
+   if(lm.x==0.)c=mix(c,base*mix(vec3(.62),vec3(.004,.003,.003)+.55*E,night),.75);
   #endif
   #ifdef GROUT
-   c=mix(c,pigment*mix(vec3(.78),vec3(.13,.11,.10),night),.72);
+   c=mix(c,pigment*mix(vec3(.78),vec3(.004)+E*.5,night),.72);
   #endif
   #ifdef METAL
    float band=pow(max(0.,cos(atan(refl.x,refl.z)*4.+1.1)),12.);
+   #if defined(BRUSHED)
+    band=.09+.25*band;
+   #elif defined(ENAMEL)
+    band=.025;
+   #endif
    c+=env*(.045+.28*fr)*(.3+.7*up)+spec*.34+vec3(.20,.16,.125)*band*br;
   #endif
   #ifdef PILOT
@@ -273,9 +403,42 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
     c+=base*mix(.052,.006,night);
    #endif
    #ifdef READING
-    float lampPower=world.y<5.195 && world.z<.5 ? switches[1] : fixture;
+    float lampPower=outputGain;
     c+=lampPower*pigment*vec3(1.8,1.04,.47);
    #endif
+  #endif
+  #if defined(METAL) || defined(CERAMIC) || defined(TILE) || defined(OAK) || defined(NUT)
+   if(still>.5){
+    #ifdef TILE
+     if(initial.y>.985 && abs(P.y-deck)<.012){
+      vec4 rp=mirrorVP*vec4(P,1.);
+      vec2 st=rp.xy/max(.0001,rp.w)*.5+.5;
+      vec2 fade=smoothstep(vec2(0.),vec2(.045),min(st,1.-st));
+      #if __VERSION__ >= 300
+       vec3 reflected=textureLod(stoneMirror,st+.007*n.xz,1.15+rough*3.6).rgb;
+       float coat=(.057+.39*fr)*fade.x*fade.y*step(.001,rp.w);
+       c=mix(c,reflected/max(exposure,.1),coat);
+      #endif
+     }
+    #elif defined(METAL)
+     #ifdef BRUSHED
+     vec3 satinLight=reflectedRoom(P,refl,4.4);
+     c=mix(c,satinLight*vec3(.58,.63,.67)/exposure,.22+.24*fr);
+    #elif defined(ENAMEL)
+     c=mix(c,reflectedRoom(P,refl,1.35)*.24/exposure,.17+.33*fr);
+    #else
+     vec3 sampleColor=reflectedRoom(P,refl,1.55);
+     #ifdef TINTED
+      if(P.x>6.44 && P.x<7.07 && P.z < -18.04 && P.z > -18.07 && P.y<1.44)sampleColor*=.27;
+     #endif
+     c=mix(c,sampleColor*mix(vec3(.73),pigment,.4)/exposure,.39+.32*fr);
+    #endif
+    #elif defined(CERAMIC)
+     c+=reflectedRoom(P,refl,1.15)*(.064+.24*fr)/exposure;
+    #else
+     c+=reflectedRoom(P,refl,3.3)*(.018+.072*fr)/exposure;
+    #endif
+   }
   #endif
   float opacity=1.;
   #ifdef GLASS
@@ -294,11 +457,17 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
     opacity=clamp(.108+.45*fr+.113*reflection+.36*mark,0.,.85);
    }
   #endif
+  #ifdef GLASS
+   if(still>.5){
+    c=mix(c,reflectedRoom(P,refl,.65)/exposure,.89);
+    opacity=max(opacity,.078+.54*fr);
+   }
+  #endif
   #ifdef LAMP
-   c=mix(pigment*(.075+.23*E),pigment*mix(vec3(4.6,4.15,3.2),vec3(4.2,2.5,1.25),night),fixture);
+   c=mix(pigment*(.008+.23*E),pigment*mix(vec3(4.6,4.15,3.2),vec3(4.2,2.5,1.25),night),clamp(outputGain,0.,1.));
   #endif
   #ifdef ACCENT_LIGHT
-    c+=fixture*pigment*3.6;
+    c+=outputGain*pigment*3.6;
    #endif
    gl_FragColor=vec4(softFilm(c*exposure),opacity);
   #include <colorspace_fragment>
@@ -318,7 +487,11 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   }
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));
   g.setAttribute('normal',new THREE.BufferAttribute(norm,3,true));
-  g.setAttribute('circuit',new THREE.BufferAttribute(decode(controls),3,true));
+  if(measured){
+   const codes=new THREE.InterleavedBuffer(decode(controls),6);
+   g.setAttribute('circuit',new THREE.InterleavedBufferAttribute(codes,3,0,true));
+   g.setAttribute('circuitExtra',new THREE.InterleavedBufferAttribute(codes,3,3,true));
+  }else g.setAttribute('circuit',new THREE.BufferAttribute(decode(controls),3,true));
   g.setAttribute('afterDark',new THREE.BufferAttribute(decode(nightBytes),3,true));
   g.setAttribute('bounced',new THREE.BufferAttribute(ao,3,true));
   g.setAttribute('litUV',new THREE.BufferAttribute(uv,2,true));
@@ -329,6 +502,9 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    const finish=name.split('/')[2];defines=finish==='glass'?{GLASS:1,GLAZED_DOOR:1}:finish==='bronze'?{METAL:1}:finish==='lime'?{PLASTER:1}:finish==='nut'?{NUT:1}:{OAK:1};
   }
   if(name.startsWith('Olive leaves'))defines.LEAF=1;
+  if(name==='Inox')defines.BRUSHED=defines.METAL=1;
+  if(name==='Black enamel')defines.ENAMEL=defines.METAL=1;
+  if(name==='skyglass')defines.TINTED=1;
   if(name==='Aged olive wood')defines.NUT=1;
   if(name.startsWith('tile'))defines={TILE:1,PORCELAIN:1};
   if(name.startsWith('rug'))defines={FABRIC:1,RUG:1};
@@ -337,7 +513,9 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    defines.LAMP=1;
    sources.push([Number(name.slice(4)),v=>fixture.value=v]);
   }
-  const uniforms={...sunShadows.uniforms,fixture,switches,colors:{value:tint},circuitTex:{value:circuits},night,nightMap:{value:nightTex},lightmap:{value:lightTex},noise:{value:noise},pigment:{value:new THREE.Color(...col)},exposure};
+  if(circuitMap.fine)defines.SMOOTH_MAP=1;
+  if(measured)defines.LOCAL_LIGHTS=1;
+  const uniforms={...sunShadows.uniforms,...photo.uniforms,...lightingField?.uniforms,precisionTex:{value:precisionMap},circuitExtraTex:{value:extra},fixture,switches,colors:{value:tint},circuitTex:{value:circuits},night,nightMap:{value:nightTex},lightmap:{value:lightTex},noise:{value:noise},pigment:{value:new THREE.Color(...col)},exposure};
   if(name.startsWith('lr/')){
    defines.PILOT=1;if(name.includes('|'))defines.STAND=1;
    const tag=name==='lr/Screen walnut'?'Smoked walnut':name.slice(3).split('|')[0].replace(/@$/,'');
@@ -363,6 +541,28 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
     defines.READING=1;sources.push([3,v=>fixture.value=v]);
    }else defines.PLASTER=1;
   }
+  if(defines.TILE){
+   const [a,d]=loadSurface('marble_01');
+   Object.assign(uniforms,{albedoMap:{value:a},detailMap:{value:d},repeats:{value:.53}});
+   defines.MAPPED=1;defines.HONED=1;
+  }
+  // Extend the existing calibrated fabric and walnut scans to secondary rooms.
+  if(!defines.MAPPED&&(defines.OAK||defines.NUT||defines.FABRIC)){
+   const wood=defines.OAK||defines.NUT,carpet=defines.RUG;
+   const [a,d]=loadSurface(wood?'natural_walnut_veneer':carpet?'poly_wool_herringbone':name==='ivory'?'wool_boucle':'rough_linen');
+   Object.assign(uniforms,{albedoMap:{value:a},detailMap:{value:d},repeats:{value:wood?.78:carpet?.7:1.65}});
+   defines.MAPPED=1;defines.FINISH=1;
+   if(!wood)defines.TEXTILE=1;
+  }
+  if(measured&&(defines.LAMP||defines.READING||defines.ACCENT_LIGHT)){
+   const which=new Float32Array(count);
+   for(let j=0;j<count;j++){
+    const u=pos[j*3],v=-pos[j*3+2],z=pos[j*3+1];
+    const circuitId=defines.LAMP?Number(name.slice(4)):defines.READING?(v<5.195&&z<.5?1:3):name.includes('Terrace opal')?23:27;
+    which[j]=lightingField.nearest(circuitId,u,v,z)?.id||0;
+   }
+   g.setAttribute('luminaire',new THREE.BufferAttribute(which,1));
+  }
   const m=new THREE.ShaderMaterial({defines,uniforms,vertexShader:vert,fragmentShader:frag,side:THREE.DoubleSide,transparent:!!defines.GLASS,depthWrite:!defines.GLASS});
   const obj=new THREE.Mesh(g,m);obj.name=name;scene.add(obj);
  }
@@ -379,11 +579,11 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  const glow=new THREE.SpriteMaterial({map:halo,color:0xffce92,blending:THREE.AdditiveBlending,opacity:.28,depthWrite:false,transparent:true});
  for(const [x,y,z,d,id] of glowPoints){
   const bulb=new THREE.Sprite(glow.clone());
-  sources.push([id,(v,b)=>bulb.material.opacity=(.28+.22*b)*v]);
+  sources.push([id,(v,b)=>bulb.material.opacity=(.18+.17*b)*v,lightingField?.nearest(id,x,y,z)]);
   if(d===.68){
    const lens=new THREE.Mesh(new THREE.CylinderGeometry(.086,.086,.025,20),new THREE.MeshBasicMaterial());
    lens.position.set(x,z+.033,-y);scene.add(lens);
-   sources.push([id,v=>lens.material.color.set(v?0xffefce:0x625f59)]);
+   sources.push([id,v=>lens.material.color.set(v?0xffefce:0x625f59),lightingField?.nearest(id,x,y,z)]);
   }
   bulb.position.set(x,z,-y);bulb.scale.set(d,d,1);bulb.renderOrder=3;scene.add(bulb);
  }
@@ -393,16 +593,16 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  const glassDay=diffuser.color.clone(),glassNight=new THREE.Color(0xffe0ac);
  const shellDay=casing.color.clone(),shellNight=new THREE.Color(0x37271f);
  const cap=new THREE.BoxGeometry(.105,.085,.092),lens=new THREE.BoxGeometry(.10,.062,.089);
- function fitting(id){
+ function fitting(id,source){
   const mat=diffuser.clone(),shine=glow.clone();
   sources.push([id,(v,b)=>{
    mat.color.lerpColors(glassDay,glassNight,b).multiplyScalar(v?1:.24-.18*b);
    shine.opacity=(.09+.49*b)*v;
-  }]);
+  },source]);
   return [mat,shine];
  }
  for(const [x,y,z,dx,dy,,id] of sconces){
-  const [panel,haloMat]=fitting(id);
+  const [panel,haloMat]=fitting(id,lightingField?.nearest(id,x,y,z));
   const mount=new THREE.Group();mount.position.set(x,z,-y);mount.rotation.y=Math.atan2(dx,-dy);
   for(let i=-1;i<=1;i++){
    const part=new THREE.Mesh(i?cap:lens,i?casing:panel);
@@ -413,7 +613,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  }
  // The lantern centre also supplies the point source for the night bake.
  if(lantern){
- const [lanternGlass,lanternGlow]=fitting(zones.findIndex(z=>z[1]==="Roof terrace")+1);
+ const [lanternGlass,lanternGlow]=fitting(zones.findIndex(z=>z[1]==="Roof terrace")+1,lightingField?.nearest(22,...lantern));
  const lamp=new THREE.Group();lamp.position.set(lantern[0],lantern[2],-lantern[1]);
  const barrel=new THREE.CylinderGeometry(.057,.057,.18,24);
  lamp.add(new THREE.Mesh(barrel,lanternGlass));
@@ -429,7 +629,8 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  return (x,y,z,blend=0)=>{
   night.value=blend;
   switches.value=sunClock?.natural?noLamps:power;
-  for(const [id,update] of sources)update(switches.value[id]*Math.min(1,Math.max(tint[id*3],tint[id*3+1],tint[id*3+2])),blend);
+  lightingField?.sync(switches.value);
+  for(const [id,update,source] of sources)update((measured?lightingField.gain(id,source):1)*switches.value[id]*Math.min(1,Math.max(tint[id*3],tint[id*3+1],tint[id*3+2])),blend);
   casing.color.lerpColors(shellDay,shellNight,blend);
   const front=5.32+6.36*THREE.MathUtils.smoothstep(z,5.3,7.9);
   const court=Math.max(5.15-x,y-17.15,11.9-y);

@@ -32,7 +32,12 @@ function installFurnitureSizes(panel,refresh,spans,roomAt){
   {name:'Soundbar',ar:'مكبر الصوت',head:[.113,-.308],size:[.631,.080,.066],view:[6.84,14.55],
    details:()=>[['Centre above floor','المركز عن الأرض',num(frame(7).position.y)],...poseInfo()]}
  ];
- const catalog={...furnishingData,2:majlis};
+ let catalog={...furnishingData,2:majlis},occupied=()=>false;
+ function additions(records,blocked){
+  catalog={...furnishingData,2:majlis};
+  for(const record of records)catalog[record.room]=[...(catalog[record.room]||[]),record];
+  occupied=blocked;roomID='';
+ }
  let roomID='',items=[];
  const normalize=id=>String(id===6?3:id);
  const zone=id=>id==='bath'?[0,'Driver bathroom']:zones[id-1];
@@ -99,9 +104,9 @@ function installFurnitureSizes(panel,refresh,spans,roomAt){
  // from the front, leaving space around the projected measurement lines.
  function viewpoint(i,level){
   const item=items[i];
-  if(item.view&&nav.clear(level,...item.view))return item.view;
+  if(item.view&&!occupied(level,...item.view)&&nav.clear(level,...item.view))return item.view;
   const exterior=roomID==='1';
-  const [a,b,c,d]=exterior?(i<2?[2.65,3.95,4.56,5.19]:[5.99,7.94,7.85,11.86]):spans[roomID];
+  const [a,b,c,d]=exterior?(item.custom?[.2,.2,7.85,5.15]:i<2?[2.65,3.95,4.56,5.19]:[5.99,7.94,7.85,11.86]):spans[roomID];
   const {position:p,size:[w,depth,height]}=frame(i),angle=(item.turn||0)*Math.PI/180;
   const front=item.round||/rug|table|mat$/i.test(item.name)?0:.86;
   const ideal=Math.max(1.18,w*.9,height*1.25,depth*.8);
@@ -110,7 +115,7 @@ function installFurnitureSizes(panel,refresh,spans,roomAt){
    const dx=u-p.x,dy=v+p.z,dist=Math.hypot(dx,dy);
    const dot=(dx*Math.sin(angle)-dy*Math.cos(angle))/(dist||1);
    const score=Math.abs(dist-ideal)+front*(1-dot)+(dist<.58?5:0);
-   if(score>=best||!nav.clear(level,u,v))continue;
+   if(score>=best||!nav.clear(level,u,v)||occupied(level,u,v))continue;
    const id=1+zones.findIndex(([f,,rects])=>f===level&&(!rects.length||rects.some(([l,b,r,t])=>u>=l&&u<r&&v>=b&&v<t)));
    if(normalize(roomAt(id,u,v,level))!==roomID)continue;
    best=score;result=[u,v];
@@ -130,7 +135,7 @@ function installFurnitureSizes(panel,refresh,spans,roomAt){
  }
  function render(){
   const item=items[index],ar=houseLanguage.arabic;
-  const stand=items===majlis&&index===6,flat=/rug|mat$/i.test(item.name);
+  const stand=roomID==='2'&&index===6,flat=/rug|mat$/i.test(item.name);
   const axes=item.round?[t('Diameter','القطر'),t(stand?'Pivot height':'Height',stand?'المحور':'الارتفاع')]:
     [t('Width','العرض'),t(flat?'Length':'Depth',flat?'الطول':'العمق'),t(flat?'Thickness':'Height',flat?'السماكة':'الارتفاع')];
   const dims=frame(index).size.map(num);
@@ -188,16 +193,16 @@ function installFurnitureSizes(panel,refresh,spans,roomAt){
     const dist=local.origin.distanceTo(hit);
     if(dist<best){best=dist;winner=i}
    }
-   if(items===majlis&&i===6){
+   if(roomID==='2'&&i===6){
     boxHit(w,d,-h/2,-h/2+.056);
     boxHit(.106,.106,-h/2,h/2);
    }else boxHit(w,d,-h/2,h/2);
-   if(items===majlis&&i===4)boxHit(.18,.18,h/2,h/2+.26);
+   if(roomID==='2'&&i===4)boxHit(.18,.18,h/2,h/2+.26);
   });
   if(winner>=0){e.stopImmediatePropagation();select(winner,false)}
  },true);
  function edges(project,segment,w,h){
-  if(items===majlis&&index>=5&&lastPose!==pose())render();
+  if(roomID==='2'&&index>=5&&lastPose!==pose())render();
   const {m,size}=frame(index),[width,depth,height]=size;
   const at=(a,b,c)=>new THREE.Vector4(a,c,-b,1).applyMatrix4(m).applyMatrix4(project);
   const local=camera.position.clone().applyMatrix4(m.clone().invert());
@@ -210,7 +215,7 @@ function installFurnitureSizes(panel,refresh,spans,roomAt){
   }
   if(items[index].round){
    const angle=Math.atan2(local.x,local.z),dx=W*Math.cos(angle),dy=W*Math.sin(angle);
-   const floor=items===majlis&&index===6?-H+.054:H;
+   const floor=roomID==='2'&&index===6?-H+.054:H;
    add(0,at(-dx,-dy,floor),at(dx,dy,floor));
    for(const sign of [-1,1])add(2,at(dx*sign,dy*sign,-H),at(dx*sign,dy*sign,H));
   }else{
@@ -227,5 +232,5 @@ function installFurnitureSizes(panel,refresh,spans,roomAt){
   }
   return out.map((list,i)=>({list,text:num(size[i])+' '+cm()}));
  }
- return {setRoom,active,available,sync,render,addButton,edges,requested:()=>requested};
+ return {additions,setRoom,active,available,sync,render,addButton,edges,requested:()=>requested};
 }

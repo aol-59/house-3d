@@ -233,5 +233,5 @@ function installMeasures(){
  };
  addEventListener('houselanguage',sync);
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
- sync();return {update,draw,lines,spans,labels};
+ sync();return {update,draw,lines,spans,labels,additions(records,blocked){pieces.additions(records,blocked);sync()}};
 }
