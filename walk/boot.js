@@ -40,15 +40,6 @@ function visitorStorage(plan){
   await registration;
   return ours(sw.controller)||ready;
  })().catch(()=>false);
- async function warm(){
-  // A restricted browser or slow registration must not hold up the tour.
-  if(!await Promise.race([control,new Promise(r=>setTimeout(()=>r(false),2000))]))return false;
-  try{
-   const cache=await caches.open('visitor-tour:'+root);
-   const keys=new Set((await cache.keys()).map(req=>req.url));
-   return Object.values(plan.street).flat().every(asset=>keys.has(new URL(asset[0],root).href));
-  }catch{return false}
- }
  function save(){
   if(offered)return;
   if(!sw||!ours(sw.controller)){show('online');return}
@@ -60,7 +51,14 @@ function visitorStorage(plan){
   try{sw.controller.postMessage('save-tour',[channel.port2])}
   catch{clearTimeout(timeout);channel.port1.close();show('online')}
  }
- return {warm,save};
+ async function hasRooms(){
+  try{
+   const cache=await caches.open('visitor-tour:'+root);
+   const keys=new Set((await cache.keys()).map(req=>req.url));
+   return [...Object.values(plan.street).flat().map(([url])=>url),...plan.geometry.map(g=>g.file),...Object.values(plan.images).flat().map(([url])=>url)].every(url=>keys.has(new URL(url,root).href));
+  }catch{return false}
+ }
+ return {save,hasRooms};
 }
 // Start the heavy assets while the browser parses the renderer and controls.
 const openVisitorTour=(()=>{
@@ -90,20 +88,24 @@ const openVisitorTour=(()=>{
    document.head.append(s);
   });
  }
- // Direct room links and desktop visits assemble all lighting before entry.
+ // Deep links to ground rooms bypass the street and courtyard entirely.
+ // Upper-floor links still open on their requested floor with the whole house.
  const packed=location.protocol!=='file:' && typeof DecompressionStream==='function' && typeof Worker==='function';
  const storage=visitorStorage(plan);
- let staged=packed && (!room || room==='street') && query.get('divider')!=='open' && !query.has('measure') && query.get('furniture')!=='off' &&
-  (navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches || innerWidth<=760);
+ const entrance=packed&&!!window.entranceLoad;
+ const direct=packed&&!!window.groundLink;
+ const staged=entrance||direct;
 
  // Leave the bandwidth to the walkable street on a first phone visit.
  let controlled=false;
  try{controlled=!!navigator.serviceWorker?.controller}catch{}
- if(!staged||controlled)arrival.src='views/'+(navigator.onLine===false?'Street':view)+'.jpg';
+ if(!entrance)arrival.src='views/'+(navigator.onLine===false?'Street':view)+'.jpg';
  else arrival.hidden=true;
  const finishes=Object.entries(plan.images);
+ const ground=plan.geometry.filter(g=>g.floor===0);
 
- if(staged)setLabel('Loading the street entrance','جارٍ تحميل مدخل المنزل');
+ if(direct)setLabel('Loading ground floor','جارٍ تجهيز الدور الأرضي');
+ if(entrance)setLabel('Loading the street entrance','جارٍ تحميل مدخل المنزل');
  window.tourReady=true;
  let size;
  const chunks=[];
@@ -132,6 +134,9 @@ const openVisitorTour=(()=>{
   });
  }
  function geometry(list=plan.geometry,notify=(id,n)=>{chunks[id]=n;progress()}){
+  // Request the small entry mesh at once, rather than waiting for the
+  // worker script to arrive behind several images in the mobile queue.
+  const early=staged&&list===plan.gate.geometry?window.entranceLoad:null;
   return new Promise((ok,fail)=>{
    const worker=new Worker(plan.worker);
    const groups=new Array(list.length);
@@ -147,17 +152,57 @@ const openVisitorTour=(()=>{
      if(++completed===groups.length){worker.terminate();ok(groups.flat())}
     }
    };
-   worker.postMessage(list);
+   if(early)early.then(blob=>{window.entranceLoad=null;worker.postMessage([{...list[0],blob}])});
+   else worker.postMessage(list);
   });
  }
- // Each texel is present in exactly one lossless plane. Opaque black in
- // the other plane is the identity for additive compositing. Keep the source
- // orientation, 1:1 RGB and full resolution, including packed lamp weights.
- function combine(front,rooms){
+ // Restore the exact source draw order, including translucent surfaces.
+ // A split mesh records consecutive runs of original triangle numbers.
+ function assemble(parts){
+  const groups=[];
+  for(const row of parts)(groups[row[7]]??=[]).push(row);
+  return groups.filter(Boolean).map(rows=>{
+   const out=rows[0].slice(0,7);
+   if(rows.length===1)return out;
+   for(const slot of [2,4,5,6]){
+    if(!out[slot])continue;
+    const full=new Uint8Array(rows.reduce((n,r)=>n+r[slot].length,0));
+    let k=0;
+    for(const r of rows){full.set(r[slot],k);k+=r[slot].length}
+    out[slot]=full;
+   }
+   const pieces=[];
+   let base=0,n=0;
+   for(const row of rows){
+    const count=row[2].length/16;
+    const ids=count>65535?new Uint32Array(row[3].buffer):new Uint16Array(row[3].buffer);
+    const runs=row[8];
+    let start=0;
+    for(let i=0;i<runs.length;i+=2){
+     const length=(runs[i+1]-runs[i])*3;
+     pieces.push({id:runs[i],base,ids,start,length});
+     start+=length;
+    }
+    if(start!==ids.length)throw Error('Incomplete floor geometry');
+    base+=count;n+=start;
+   }
+   const ix=base>65535?new Uint32Array(n):new Uint16Array(n);
+   let k=0;
+   for(const piece of pieces.sort((a,b)=>a.id-b.id)){
+    const {ids,base,start,length}=piece;
+    for(let j=start;j<start+length;j++)ix[k++]=base+ids[j];
+   }
+   out[3]=new Uint8Array(ix.buffer);
+   return out;
+  });
+ }
+ // Each texel is present in exactly one lossless plane. Black elsewhere
+ // is the identity for addition, including low-order circuit weights.
+ function combine(front,...planes){
   const w=front.naturalWidth,h=front.naturalHeight;
-  if(w!==4096||h!==4096||rooms.naturalWidth!==w||rooms.naturalHeight!==h)
+  if(w!==4096||h!==4096||planes.some(p=>p.naturalWidth!==w||p.naturalHeight!==h))
    throw Error('Incomplete lighting atlas');
-  return {src:rooms.src,upload(texture){
+  return {src:planes[planes.length-1].src,upload(texture){
    // Only one temporary surface, even on phones with a small canvas budget.
    // Retain the compressed image sources for WebGL context restoration.
    function send(){
@@ -167,7 +212,7 @@ const openVisitorTour=(()=>{
      const ctx=canvas.getContext('2d',{alpha:false,colorSpace:'srgb'});
      ctx.drawImage(front,0,0);
      ctx.globalCompositeOperation='lighter';
-     ctx.drawImage(rooms,0,0);
+     for(const img of planes)ctx.drawImage(img,0,0);
      texture.image=canvas;
      texture.needsUpdate=true;
      renderer.initTexture(texture);
@@ -180,19 +225,20 @@ const openVisitorTour=(()=>{
     }
    }
    send();
-   renderer.domElement.addEventListener('webglcontextrestored',send);
-   texture.addEventListener('dispose',()=>renderer.domElement.removeEventListener('webglcontextrestored',send));
+   const canvas=renderer.domElement;
+   if(texture.restoreAtlas)canvas.removeEventListener('webglcontextrestored',texture.restoreAtlas);
+   else texture.addEventListener('dispose',()=>canvas.removeEventListener('webglcontextrestored',texture.restoreAtlas));
+   texture.restoreAtlas=send;
+   canvas.addEventListener('webglcontextrestored',send);
   }};
  }
  async function fast(){
-  const saved=controlled&&await storage.warm();
-  if(saved){
-   staged=false;
-   setLabel('Opening the saved house','جارٍ فتح المنزل المحفوظ');
-  }
-  const planes=staged?Object.entries(plan.gate.maps).map(([k,a])=>[k,[a]]):Object.entries(plan.street);
-  const materials=staged?finishes.filter(([k])=>plan.gate.finishes.includes(k)):finishes;
-  const models=staged?plan.gate.geometry:plan.geometry;
+  // The entrance stays walkable while the saved house is decoded too.
+  // No synchronous cache inventory scan on the path to the first frame.
+  if(entrance&&controlled)setLabel('Opening the street entrance','جارٍ فتح مدخل المنزل');
+  const planes=entrance?Object.entries(plan.gate.maps).map(([k,a])=>[k,[a]]):Object.entries(plan.street);
+  const materials=entrance?finishes.filter(([k])=>plan.gate.finishes.includes(k)):finishes;
+  const models=entrance?plan.gate.geometry:direct?ground:plan.geometry;
   const images=[...materials.flatMap(([,v])=>v),...planes.flatMap(([,v])=>staged?[v[0]]:v)];
   size=images.reduce((s,[,n])=>s+n,0)+models.reduce((s,x)=>s+x.size,0);
   progress();
@@ -210,78 +256,68 @@ const openVisitorTour=(()=>{
    const pending=[],decoded=new Map();
    function image(asset){
     const img=new Image();
+    img.fetchPriority=asset[1]>=300000?'high':'low';
     const ready=loadImage(asset,true,img).then(()=>img.decode?.()).then(()=>true,()=>false);
     pending.push(ready);decoded.set(img,ready);
     return img;
    }
-   const maps=Object.fromEntries(planes.map(([key,[a]])=>[key,image(a)]));
-   const surfaces=Object.fromEntries(materials.map(([key,list])=>[key,list.map(image)]));
-   return {daylight:await mesh,maps,surfaces,decoded,imagesReady:Promise.all(pending)};
+   const saved=entrance&&controlled?storage.hasRooms():Promise.resolve(false);
+   const bySize=new Map([...images].sort((a,b)=>b[1]-a[1]).map(a=>[a,image(a)]));
+   const maps=Object.fromEntries(planes.map(([key,[a]])=>[key,bySize.get(a)]));
+   const surfaces=Object.fromEntries(materials.map(([key,list])=>[key,list.map(a=>bySize.get(a))]));
+   const initial=await mesh;
+   const daylight=direct?assemble(initial):initial;
+   // During startup, decompress cached room meshes off the main thread.
+   // A first visit never competes with the doorway for bandwidth.
+   const cachedMesh=saved.then(ok=>ok?geometry(ground,()=>{}).then(value=>({value}),error=>({error})):null);
+   return {daylight,maps,surfaces,decoded,saved,cachedMesh,initial,imagesReady:Promise.all(pending)};
   }
   const [daylight,maps,surfaces]=await Promise.all([
    mesh,
-   Promise.all(planes.map(async([key,[a,b]])=>{
-    const [front,rooms]=await Promise.all([loadImage(a),loadImage(b)]);
-    return [key,combine(front,rooms)];
-   })),
+   Promise.all(planes.map(async([key,list])=>[key,combine(...await Promise.all(list.map(a=>loadImage(a))))])),
    Promise.all(materials.map(async([k,v])=>[k,await Promise.all(v.map(asset=>loadImage(asset)))]))
   ]);
-  return {daylight,maps:Object.fromEntries(maps),surfaces:Object.fromEntries(surfaces)};
+  return {daylight:assemble(daylight),maps:Object.fromEntries(maps),surfaces:Object.fromEntries(surfaces)};
  }
  // Preserve the same renderer, shadow casters, controls and walking pose.
  // Switch complete sections between frames, keeping the walker and camera alive.
  function stream(data){
   window.tourReady=false;
   const panel=byId('roomLoad'),msg=byId('roomStatus'),retry=byId('roomRetry');
-  const textures=new Map(),jobs=Object.entries(plan.street).map(([key,[,asset]])=>({key,asset}));
-  jobs.sort((a,b)=>b.asset[1]-a.asset[1]);
+  const textures=new Map(),parts=[],layers=[],sharedFinishes=new Map();
+  let through=direct?0:-1;
+  if(direct){parts.push(...data.initial);layers.push(data.maps)}
+  data.initial=null;
+  function destination(value){
+   const floor=places[+value][0][0];
+   return floor==='R'?2:floor==='1'?1:0;
+  }
   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   const Arabic=()=>document.documentElement.lang==='ar';
   let finishRooms;
   const ready=new Promise(done=>finishRooms=done);
   let jump=null,layoutChoice=null,finishChoice=null,running=false,error=false,started=false;
   const remaining=finishes.filter(([k])=>!data.surfaces[k]);
-  const front=Object.entries(plan.street).map(([k,[a]])=>[k,a]);
-  const frontSize=plan.geometry.reduce((s,g)=>s+g.size,0)+[...remaining.flatMap(([,v])=>v),...front.map(([,a])=>a)].reduce((s,a)=>s+a[1],0);
   const court=plan.gate.court;
-  const courtSize=court.geometry[0].size+Object.values(court.maps).reduce((s,a)=>s+a[1],0);
-  const linen=plan.images.rough_linen;
-  const total=courtSize+frontSize+jobs.reduce((sum,j)=>sum+j.asset[1],0);
-  let finished=0;
+  const courtSize=court.geometry.reduce((s,g)=>s+g.size,0)+Object.values(court.maps).reduce((s,a)=>s+a[1],0);
+  const assets=[...remaining.flatMap(([,v])=>v),...Object.values(plan.street).flat()];
+  const total=courtSize+plan.geometry.reduce((s,g)=>s+g.size,0)+assets.reduce((s,a)=>s+a[1],0);
+  let completed=direct?courtSize+ground.reduce((n,g)=>n+g.size,0)+Object.values(plan.street).reduce((n,list)=>n+list[0][1],0):0;
+  let finished=completed;
   function status(){
    const ar=Arabic();
    const stage=jump?(ar?'جارٍ تجهيز الغرفة':'Preparing room'):
     window.streetLoad?.outside?(ar?'جارٍ تجهيز الحوش':'Opening courtyard'):
-    window.streetLoad?.atDoor?(ar?'جارٍ تجهيز المدخل':'Opening front door'):
-    (ar?'جارٍ تحميل الغرف':'Loading rooms');
+    through<0?(ar?'جارٍ تجهيز الدور الأرضي':'Loading ground floor'):
+    through===0?(ar?'جارٍ تحميل الدور الأول':'Loading first floor'):
+    (ar?'جارٍ تحميل السطح':'Loading roof terrace');
    msg.textContent=error?(ar?'تعذّر تحميل الغرف':'Rooms unavailable'):stage+' · '+Math.floor(finished*100/total)+'%';
    retry.textContent=ar?'إعادة المحاولة':'Retry';
    retry.hidden=!error;
   }
-  // Keep only one decoded image ahead of the upload. Let the browser
-  // decode off the main thread before requesting a fresh animation frame.
-  function prepare(job){
-   if(!job.pending)job.pending=loadImage(job.asset,false).then(async image=>{
-    if(image.decode)await image.decode();
-    return image;
-   }).catch(()=>null);
-   return job.pending;
-  }
-  async function install(job){
-   const rooms=await prepare(job);
-   if(!rooms){job.pending=null;throw Error('Room image unavailable')}
-   await frame();
-   const key=job.key,original=data.maps[key],texture=textures.get(original);
-   const image=combine(original,rooms);
-   image.upload(texture);
-   textures.delete(original);
-   data.maps[key]=image;
-   if(key==='bakedLight'||key==='nightLight')window[key]=image;
-   else visitorScene.circuitMap[key]=image;
-   job.pending=null;finished+=job.asset[1];status();
-  }
   const leaves=[];
   function hinge(){
+   if(direct)return;
    for(const part of furnished.objects){
     if(!['gateWest','gateEast'].includes(part.name))continue;
     const west=part.name==='gateWest',u=west?2.695:4.095;
@@ -320,13 +356,20 @@ const openVisitorTour=(()=>{
      mat.dispose();
     });
    }
-   for(const map of maps)map.dispose();
+   const keep=new Set([...textures.values(),...Array.from(sharedFinishes.values()).flat()]);
+   for(const map of maps)if(!keep.has(map))map.dispose();
   }
-  async function house(courtyard){
-   const models=courtyard?court.geometry:plan.geometry;
-   const maps=courtyard?Object.entries(court.maps):front;
-   const fabrics=remaining.filter(([key])=>courtyard===(key==='rough_linen'));
-   const offset=courtyard?0:courtSize+linen[0][1]+linen[1][1];
+  // Start the next transfer when this stage has its bytes. GPU work and
+  // gate motion need not occupy an otherwise idle connection.
+  let frontPending;
+  function prepareFront(){
+   return geometry(ground,()=>{}).then(value=>({value}),error=>({error}));
+  }
+  async function house(courtyard,saved=false,level=0){
+   const models=courtyard?court.geometry:plan.geometry.filter(g=>g.floor===level);
+   const maps=courtyard?Object.entries(court.maps):Object.entries(plan.street).map(([k,list])=>[k,list[level]]);
+   const fabrics=level?[]:saved?remaining:remaining.filter(([key])=>courtyard===(key==='rough_linen'));
+   const offset=saved?courtSize:completed;
    const bytes=[],attempt={active:true};
    let received=0;
    function update(){
@@ -342,20 +385,42 @@ const openVisitorTour=(()=>{
    let meshes,atlas,materials;
    try{
     [meshes,atlas,materials]=await Promise.all([
-     geometry(models,(i,n)=>{bytes[i]=n;update()}),
+     !courtyard&&frontPending?frontPending.then(({value,error})=>{
+      frontPending=null;
+      if(error)throw error;
+      received+=models.reduce((sum,m)=>sum+m.size,0);update();return value;
+     }):geometry(models,(i,n)=>{bytes[i]=n;update()}),
      Promise.all(maps.map(async([k,a])=>[k,await asset(a)])),
      Promise.all(fabrics.map(async([k,pair])=>[k,await Promise.all(pair.map(asset))]))
     ]);
    }finally{attempt.active=false}
-   if(!courtyard)await opening;
+   if(courtyard)frontPending??=prepareFront();
+   else if(!level)await opening;
    await frame();
    Object.assign(surfaces,Object.fromEntries(materials));
+   const rawMeshes=meshes,layer=Object.fromEntries(atlas);
    if(courtyard){
     meshes=[...data.daylight,...meshes];
     atlas=atlas.map(([k,img])=>[k,combine(data.maps[k],img)]);
+   }else{
+    meshes=assemble(parts.concat(rawMeshes));
+    if(level){
+     // Already-visible texels never change. Reuse the same five GPU maps
+     // and spread uploads over successive frames while the visitor walks.
+     for(const pair of atlas){
+      const [key,img]=pair;
+      const next=combine(...layers.map(layer=>layer[key]),img);
+      const tex=textures.get(data.maps[key]);
+      await frame();
+      next.upload(tex);
+      next.resident=tex;
+      pair[1]=next;
+     }
+    }
    }
    const {bakedLight,nightLight,...controls}=Object.fromEntries(atlas);
    const lighting={...visitorScene.circuitMap,...controls};
+   const previousTextures=new Map(textures);
    textures.clear();
    const temp=new THREE.Group();
    let apply;
@@ -363,7 +428,12 @@ const openVisitorTour=(()=>{
    // retry never depends on a partially installed set of textures.
    await new Promise((done,fail)=>{
     window.streetLoad.uploadError=fail;
-    apply=installInterior(temp,power,tint,done,{...visitorScene,daylight:meshes,bakedLight,nightLight,circuitMap:lighting});
+    apply=installInterior(temp,power,tint,done,{...visitorScene,daylight:meshes,bakedLight,nightLight,circuitMap:lighting,sharedFinishes});
+   }).catch(error=>{
+    textures.clear();
+    for(const [src,tex] of previousTextures)textures.set(src,tex);
+    release(temp.children);
+    throw error;
    }).finally(()=>{window.streetLoad.uploadError=null});
    await frame();
    data.maps=Object.fromEntries(atlas);
@@ -375,7 +445,6 @@ const openVisitorTour=(()=>{
    for(const o of objects)scene.add(o);
    illuminate=apply;
    layout=furnished={...furnished,objects,illuminate};
-   media.sync();
    if(courtyard){
     leaves.length=0;
     hinge();
@@ -388,8 +457,14 @@ const openVisitorTour=(()=>{
     window.streetLoad.atDoor=true;
    }else{
     window.streetLoad.atDoor=false;
+    if(saved){window.streetLoad.outside=false;leaves.length=0}
+    through=level;
+    parts.push(...rawMeshes);layers.push(layer);
+    if(jump&&destination(jump)<=through){menu.value=jump;jump=null;start()}
    }
+   media.sync();
    dirty=true;
+   completed=finished;
    release(old);
    if(courtyard)opening=swingGate();
    status();
@@ -416,15 +491,20 @@ const openVisitorTour=(()=>{
    if(running)return;
    running=true;error=false;status();panel.hidden=false;
    try{
-    if(window.streetLoad.outside&&!opening)await house(true);
-    if(window.streetLoad.atDoor)await house(false);
-    while(jobs.length){
-     prepare(jobs[0]);
-     if(jobs[1])prepare(jobs[1]);
-     await install(jobs[0]);
-     jobs.shift();
+    if(window.streetLoad.outside&&!opening){
+     // A complete local copy can go straight to the ground floor. This
+     // avoids a second atlas upload and an extra courtyard scene rebuild.
+     const saved=await data.saved;
+     if(saved&&data.cachedMesh){
+      frontPending=data.cachedMesh;
+      data.cachedMesh=null;
+     }
+     await house(!saved,saved);
     }
+    if(window.streetLoad.atDoor)await house(false);
+    while(through<2)await house(false,false,through+1);
    }catch(e){
+    console.warn('Floor loading interrupted',e);
     running=false;error=true;status();return;
    }
    panel.hidden=true;
@@ -432,6 +512,7 @@ const openVisitorTour=(()=>{
    retry.onclick=null;
    window.streetLoad=null;finishRooms();
    window.tourReady=true;
+   arrival.src='views/Street.jpg';
    storage.save();
    dirty=true;
    if(jump){menu.value=jump;start()}else measures.update()
@@ -453,20 +534,21 @@ const openVisitorTour=(()=>{
     lightReady=dirty=true;
    }catch{failed()}
   }
-  window.streetLoad={ready,hinge,prepareStreet,outside:true,atDoor:false,
+  window.streetLoad={ready,hinge,prepareStreet,outside:entrance,atDoor:false,
+   get floor(){return through},
    track(image,texture){textures.set(image,texture)},
    begin(){if(!started){
     started=true;
-    arrival.fetchPriority='low';arrival.src='views/Street.jpg';
+    arrival.fetchPriority='low';
     requestAnimationFrame(resume);
    }},
-   queue(value){jump=value==='0'?null:value;status();return !!jump},
+   queue(value){jump=value!=='0'&&destination(value)>through?value:null;status();return !!jump},
    layout(which){finishChoice?.();layoutChoice=which;return new Promise(done=>finishChoice=done)},
    // Only stop at a real threshold when the next space is still unavailable.
    waiting(p){
     if(this.outside)return p.y>-.18;
     if(this.atDoor)return p.y>5.16 || (p.x<2.59 && p.y>0 && p.y<3.87);
-    return p.y>10.25 || (p.x>5.1 && p.y>9.6);
+    return (p.layer>=3?p.layer-2:p.layer)>through;
    }
   };
  }

@@ -55,6 +55,10 @@ function botanicalPaper(){
  const textureCache=sharedFinishes||new Map();
  function visitorTexture(src,done){
   if(typeof src==='string')return new THREE.TextureLoader().load(src,done);
+  if(src.resident){
+   window.streetLoad.track(src,src.resident);
+   queueMicrotask(done);return src.resident;
+  }
   if(src.upload){
    const tex=new THREE.Texture();
    // Apply the atlas filters set by installInterior before sending pixels.

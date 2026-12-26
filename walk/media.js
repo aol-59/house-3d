@@ -221,6 +221,7 @@ function housePhotographs(screens){
   if(U.length!==4)return;
   const trim=name==='dunes'?.022:.036;
   photo(name,(w-2*trim)/(h-2*trim)).then(tex=>{
+   if(room!==furnished)return; // A later floor may already own a replacement panel.
    const plane=new THREE.PlaneGeometry(w,h),uv=plane.attributes.uv;
    // Sample a clean strip of the existing canvas above the old raised motifs.
    // This preserves the picture wash and removes the old relief's contact shadows.
@@ -247,20 +248,19 @@ function housePhotographs(screens){
    dirty=true;
   }).catch(()=>{started.delete(room)});
  }
- let televisions=false;
+ let screensThrough=-1;
  function refresh(){
-  if(window.streetLoad||!lightReady||!furnished.family||layout!==furnished)return;
-  if(!televisions){
-   televisions=true;
-   for(const [id,name] of [[3,'reflection'],[2,'alula'],[23,'sunset'],[27,'stars']])display(id,name);
-  }
+  const floor=window.streetLoad?.floor??2;
+  if(floor<0||!lightReady||!furnished.family||layout!==furnished)return;
+  if(screensThrough<0){display(3,'reflection');display(2,'alula')}
+  if(screensThrough<2&&floor===2){display(23,'sunset');display(27,'stars')}
+  screensThrough=floor;
   if(started.has(furnished))return;
   started.add(furnished);
-  for(const frame of frames)if(!furnished.objects.some(o=>o.name==='Print '+frame[0]))hang(furnished,frame);
+  for(const frame of frames)if(frame[3]<(floor+1)*3.3&&!furnished.objects.some(o=>o.name==='Print '+frame[0]))hang(furnished,frame);
  }
  function begin(){
-  if(window.streetLoad)window.streetLoad.ready.then(begin);
-  else if(!lightReady)requestAnimationFrame(begin);
+  if(!lightReady)requestAnimationFrame(begin);
   else refresh();
  }
  requestAnimationFrame(begin);

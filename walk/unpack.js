@@ -12,8 +12,8 @@ async function download(file, size, id) {
   request.send();
  });
 }
-async function unpack({file,size,rows},id) {
- const blob=await download(file,size,id).catch(()=>download(file,size,id));
+async function unpack({file,size,rows,blob:early},id) {
+ const blob=early?.size===size?early:await download(file,size,id).catch(()=>download(file,size,id));
  const stream=blob.stream().pipeThrough(new DecompressionStream('gzip'));
  const source=new Uint8Array(await new Response(stream).arrayBuffer());
  let offset=0;
@@ -26,16 +26,16 @@ async function unpack({file,size,rows},id) {
   for(let k=0;k<width;k++)for(let j=k;j<data.length;j+=width)data[j]=source[offset++];
   return data;
  }
- const meshes=rows.map(([key,color,count,total,uv])=>{
+ const meshes=rows.map(([key,color,count,total,uv,order,runs])=>{
   const v=lanes(count,16);
   for(let j=16;j<v.length;j++)v[j]+=v[j-16];
   const Index=count>65535?Uint32Array:Uint16Array;
   const ib=lanes(total/3,3*Index.BYTES_PER_ELEMENT),indices=new Index(ib.buffer);
   for(let j=3;j<indices.length;j++)indices[j]+=indices[j-3];
-  return [key,color,v,ib,take(count*3),take(count*6),uv?take(count*4):null];
+  return [key,color,v,ib,take(count*3),take(count*6),uv?take(count*4):null,order,runs?new Uint32Array(take(runs*8).buffer):null];
  });
  if(offset!==source.length)throw Error('Unexpected geometry length');
- const transfers=meshes.flatMap(row=>row.slice(2).filter(Boolean).map(data=>data.buffer));
+ const transfers=meshes.flatMap(row=>row.slice(2).filter(ArrayBuffer.isView).map(data=>data.buffer));
  postMessage({id,meshes},transfers);
 }
 onmessage=({data})=>Promise.all(data.map(unpack)).catch(()=>postMessage({failed:true}));
