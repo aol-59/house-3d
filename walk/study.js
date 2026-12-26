@@ -52,7 +52,7 @@ function createStudy(dimFor=()=>1){
    const d=doorsUI.doors.find(v=>v.key===name),p=planes[i];
    // The split divider has two stacks and a clear centre opening.
    if(name==='suite'){
-    p.set(d.at,d.lo+d.value*d.travel,d.hi,layout.atelier?d.h+stairs.H:0);
+    p.set(d.at,d.lo+d.value*d.travel,d.hi,d.h+stairs.H);
     return;
    }
    if(d.split)p.set(d.at,(d.hi+d.lo)/2,d.value*d.travel,d.h);

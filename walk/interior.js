@@ -513,6 +513,12 @@ function botanicalPaper(){
   float opacity=1.;
   #ifdef GLASS
    c=env*.82+spec*.30;opacity=.055+.54*fr;
+   if((world.z<3.1 && (abs(world.y-5.323)<.03 || abs(world.x-5.017)<.03)) ||
+      (world.y>17.61 && world.y<20.60 && world.x<1.45)){
+     float haze=pow(max(0.,dot(refl,normalize(vec3(.27,.56,.84)))),14.);
+     c=env*vec3(.65,.86,.93)+spec*.36+vec3(.07,.13,.15)*(.42+haze);
+     opacity=.142+.48*fr+.07*haze;
+   }
    #ifdef GLAZED_DOOR
     float strip=pow(max(0.,dot(refl,normalize(vec3(.35,.30,.89)))),38.);
     c=env*vec3(.70,.85,.89)+spec*.28+strip*mix(.46,.12,night);

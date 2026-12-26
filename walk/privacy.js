@@ -60,7 +60,7 @@ function installPrivacy(bridge){
   panels.push(pair);
  }
  drape('privacyEntry',false,12.081,5.949,7.85,.006,true);
- drape('privacyFamily',true,5.218,12.033,13.287,.835);
+ drape('privacyFamily',true,5.218,12.033,13.287,.116);
  drape('privacyFamily',true,5.218,13.765,15.337,.004,true);
  drape('privacyFamily',true,5.218,16.069,17.029,.142);
  scene.add(stage);
@@ -82,11 +82,11 @@ function installPrivacy(bridge){
   rollers.push({i,key,panel,rail,cassette,x,y,z,width,length,roof,open:null});
  }
  for(const [id,f,x,y,w,side,sill] of [
-  [3,0,1.69,5.49,1.54,0,.85],[3,0,4.81,12.65,1.2,1,.85],[7,0,4.81,16.55,.91,1,.16],
+  [3,0,1.5625,5.473,2.824,0,.012],[3,0,4.81,12.65,1.2,1,.12],[7,0,4.81,16.55,.91,1,.16],
   [13,1,1.44,4.44,1.05,0,.85],[14,1,6.92,4.74,1.05,0,.85],[17,1,4.81,13.1,1.21,1,.85],
   [18,1,7.225,17.44,.86,0,.85],[21,1,4.81,16.55,.91,1,.85],[23,2,2.50,11.94,1.82,0,.03],
   [27,2,7.225,17.44,.86,0,.85]]){
-  const top=id===7&&y>16?2.88:2.32;
+  const top=id===3?(side?2.88:3.012):id===7&&y>16?2.88:2.32;
   roller(id,x,y,3.3*f+top,w,top-sill,!!side);
  }
  // Under the rafters, guided between the existing side trims.

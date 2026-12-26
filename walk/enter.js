@@ -12,7 +12,7 @@ const study=createStudy(id=>tint[id*3]);const sunShadows=installSunShadows(rende
 const photo=installPhoto(renderer,camera,scene);
 const firstObject=scene.children.length;
 let illuminate=installInterior(scene,power,tint,()=>{if(window.streetLoad)window.streetLoad.prepareStreet();else lightReady=dirty=true},{bakedLight,nightLight,circuitMap,daylight,glowPoints,sconces,lantern});
-let furnished={objects:scene.children.slice(firstObject),illuminate,family:familyItems};
+let furnished={objects:scene.children.slice(firstObject),illuminate,atelier:true,family:familyItems};
 const places=[
 ['G  ·  Street entrance',[3.46,-3.15,1.48],[3.46,5.42]],
 ['G  ·  Main entrance',[3.493,5.56,1.6],[1.71,9.83]],['G  ·  Family entrance',8],['G  ·  Front majlis',[3.93,7.38,1.6],[1.16,9.52]],['G  ·  Kitchen',12],
@@ -44,7 +44,7 @@ const places=[
 ['G  ·  Dining',[4.57,13.86,1.60],[2.30,15.40]],
 ['G  ·  Courtyard olive',[3.46,4.52,1.60],[.785,4.53]],
 ['1  ·  Suite door',[.775,11.97,4.90],[.775,9.875]],
-['R  ·  Coffee nook',[2.86,16.60,8.20],[.29,16.60]]
+['R  ·  Coffee nook',[2.86,16.79,8.20],[.29,16.79]]
 ];
 const mask=masks.map(unpack),menu=$('room'),keys=new Set();
 const order=[0,26,27,28,35,1,3,23,25,22,6,34,4,2,30,5,24,31,7,8,9,10,11,32,12,36,13,14,15,16,17,33,37,18,29,19,20,21];
@@ -180,7 +180,7 @@ function loadLayoutFile(path){
 }
 async function bareLayout(){
  // Independent light maps remove all furniture shadows, including at night.
- await Promise.all([loadLayoutFile('walk/empty-0.js?v=3d19e57121c07e4c'),loadLayoutFile('walk/empty-1.js?v=32cf368d74137cfb'),loadLayoutFile('walk/empty-2.js?v=72dc055c750cba3e'),loadLayoutFile('walk/empty-3.js?v=5ec0c987d93dabc8'),loadLayoutFile('walk/empty-4.js?v=8cc6e53de43a4062')]);await loadLayoutFile('walk/empty.js?v=28bd819feff18a45');await loadLayoutFile('walk/empty-navigation.js?v=8bdacbf1ba9050db');
+ await Promise.all([loadLayoutFile('walk/empty-0.js?v=7868f4610cc2b18d'),loadLayoutFile('walk/empty-1.js?v=4b214551f6878eba'),loadLayoutFile('walk/empty-2.js?v=7e2e42bd044a1f9b'),loadLayoutFile('walk/empty-3.js?v=bf814d76dbe9dbd8'),loadLayoutFile('walk/empty-4.js?v=ceb17c25e069c9b1')]);await loadLayoutFile('walk/empty.js?v=28bd819feff18a45');await loadLayoutFile('walk/empty-navigation.js?v=8bdacbf1ba9050db');
  const data=window.emptyWalk;
  const temp=new THREE.Group();
  let illuminate;
@@ -203,13 +203,12 @@ function notice(text){
 }
 async function changeLayout(which){if(window.streetLoad)return window.streetLoad.layout(which);
  if(furnitureButton.disabled)return;
- const controls=[furnitureButton,$('familyGuide'),$('keepDesign'),$('tryDesign')];
+ const controls=[furnitureButton,$('familyGuide')];
  controls.forEach(el=>el.disabled=true);
  keys.clear();
  try{
   if(which==='empty'&&!emptyRoom)notice('Preparing view…');
-  const next=which==='empty'?(emptyRoom??=await bareLayout()):
-   which==='furnished'?furnished:await atelier.choose(which==='atelier');
+  const next=which==='empty'?(emptyRoom??=await bareLayout()):furnished;
   $('speedNotice').hidden=true;
   if(layout===next)return;
 
@@ -219,21 +218,13 @@ async function changeLayout(which){if(window.streetLoad)return window.streetLoad
   for(const o of layout.objects)scene.remove(o);
   for(const o of next.objects)scene.add(o);
   if(next===emptyRoom)family.reset();
-  if(next!==emptyRoom){
-   furnished=next;
-   if(location.protocol!=='file:'){
-    const url=new URL(location.href);
-    if(next.atelier)url.searchParams.set('style','proposed');else url.searchParams.delete('style');
-    url.searchParams.delete('furniture');history.replaceState(null,'',url);
-   }
-  }
   layout=next;
-  seated=seated&&layout!==emptyRoom;media.sync();illuminate=next.illuminate;nav=next.nav;walker=pose;syncPosition();
+  seated=false;media.sync();illuminate=next.illuminate;nav=next.nav;walker=pose;syncPosition();
   measures.additions([],()=>false);
   furnitureButton.setAttribute('aria-pressed',String(layout!==emptyRoom));
   furnitureButton.textContent=layout!==emptyRoom?'Hide furniture · F':'Show furniture · F';
   dirty=true;settings(false);
- }catch(error){console.error(error);notice(houseLanguage.arabic?'تعذر تحميل الأثاث، حاول مرة أخرى':'Retry loading furniture view')}
+ }catch(error){console.error(error);notice('Retry loading furniture view')}
  finally{controls.forEach(el=>el.disabled=false);atelier.label()}
 }
 function toggleFurniture(){return changeLayout(layout===emptyRoom?'furnished':'empty')}
@@ -247,11 +238,8 @@ menu.value=openAt.has('street')?'0':({suite:'36',coffee:'37',entry:'5',wall:'6',
 applyView();start();sunClock=installSunClock(sunShadows);study.install();photo.label();const family=installFamily();measures.additions([],()=>false);addEventListener('resize',fit);
 addEventListener('houselanguage',()=>{dirty=true});
 let drag=null;
-const initial=new URLSearchParams(location.search);
-const atelier=installAtelier();
-if(initial.get('furniture')==='off')toggleFurniture();
-else if(initial.get('style')==='proposed')changeLayout('atelier').then(()=>{if(initial.has('stop'))family.start()});
-else if(initial.has('stop'))family.start();
+const atelier=installAtelier();const systems=installSystems();const initial=new URLSearchParams(location.search);
+if(initial.get('furniture')==='off')toggleFurniture();else if(initial.has('stop'))family.start();
 canvas.onpointerdown=e=>{lights.open(false);settings(false);canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,e.pointerId]};
 canvas.onpointermove=e=>{if(!drag||drag[2]!==e.pointerId)return;yaw-=(e.clientX-drag[0])*.004;pitch=clampPitch(pitch+(e.clientY-drag[1])*.004);drag=[e.clientX,e.clientY,e.pointerId];dirty=true};
 canvas.onlostpointercapture=e=>{if(drag?.[2]===e.pointerId)drag=null};
@@ -331,97 +319,31 @@ function tick(now){
  if(dirty && lightReady){photo.cancel(now);if(seated&&menu.value==="25")camera.position.set(1.904,1.17,-7.234);else camera.position.set(x,h,-y);camera.rotation.set(pitch,-yaw,0,'YXZ');study.update();measures.draw();sunShadows.render();illuminate(x,y,h,blend);
  $('plan').setAttribute('viewBox',y<0?'0 0 8 31':'0 0 8 25');
  $('marker').setAttribute('transform','translate('+x+' '+(25-y)+') rotate('+(yaw*180/Math.PI)+')');
- drawMirror();renderer.render(scene,camera);dirty=false;$('fallback').hidden=true;window.streetLoad?.begin()}else photo.refine(now);
+ systems.update();drawMirror();renderer.render(scene,camera);dirty=false;$('fallback').hidden=true;window.streetLoad?.begin()}else photo.refine(now);
  requestAnimationFrame(tick)
 }
 requestAnimationFrame(tick);
 
-// Additional geometry and lighting are requested only on first selection.
 function installAtelier(){
- const bar=$('stylePicker'),a=$('keepDesign'),b=$('tryDesign'),fire=$('hearthToggle');
- const t=(en,ar)=>houseLanguage.arabic?ar:en;
- let current=null,alternative=null,busy=false,warm=true;
- const plan=JSON.parse($('assets').textContent);
+ const fire=$('hearthToggle');
+ let warm=true;
  function label(){
-  const hidden=layout===emptyRoom;
-  const alt=!!furnished.atelier;
-  bar.setAttribute('aria-label',t('Compare designs','مقارنة التصميمين'));
-  a.textContent=t('Current','الحالي');b.textContent=busy?t('Loading…','جارٍ التحميل…'):t('Proposed','المقترح');
-  a.setAttribute('aria-pressed',String(!hidden&&!alt));
-  b.setAttribute('aria-pressed',String(!hidden&&alt));
-  b.title=t('New furniture, concealed suite door and roof coffee nook','الأثاث الجديد وباب الجناح المخفي وركن القهوة في السطح');
-  fire.hidden=hidden||!alt;
+  fire.hidden=layout===emptyRoom;
   fire.setAttribute('aria-pressed',String(warm));
-  fire.textContent=warm?t('Turn off terrace fireplace','إطفاء مدفأة صالة السطح'):t('Turn on terrace fireplace','تشغيل مدفأة صالة السطح');
+  fire.textContent=houseLanguage.arabic?(warm?'إطفاء مدفأة صالة السطح':'تشغيل مدفأة صالة السطح'):(warm?'Turn off terrace fireplace':'Turn on terrace fireplace');
+  for(const o of furnished.objects)if(o.name==='lr/Hearth')o.material.uniforms.fixture.value=+warm;
+  dirty=true;
  }
- function hearth(){
-  for(const o of alternative?.objects||[])if(o.name==='lr/Hearth')o.material.uniforms.fixture.value=+warm;
-  label();dirty=true;
- }
- fire.onclick=()=>{warm=!warm;hearth()};
- function geometry(list){
-  return new Promise((resolve,reject)=>{
-   const worker=new Worker(plan.worker),rows=[];
-   let count=0;
-   const abort=()=>{worker.terminate();reject(Error('Furniture geometry unavailable'))};
-   worker.onerror=abort;
-   worker.onmessage=({data})=>{
-    if(data.failed)return abort();
-    if(data.meshes){
-     rows[data.id]=data.meshes;
-     if(++count===list.length){worker.terminate();resolve(rows.flat())}
-    }
-   };
-   worker.postMessage(list);
-  });
- }
- async function prepare(){
-  if(!window.atelierPlan)await loadLayoutFile(plan.furnishings);
-  const {geometry:groups,maps,masks,items,lighting}=window.atelierPlan;
-  const [daylight,images]=await Promise.all([geometry(groups),Promise.all(Object.entries(maps).map(async([k,url])=>{
-   const img=new Image();img.src=url;await img.decode();
-   if(img.naturalWidth!==4096||img.naturalHeight!==4096)throw Error('Incomplete lighting');
-   return [k,img];
-  }))]);
-  const {bakedLight,nightLight,...channels}=Object.fromEntries(images);
-  const circuitMap={...lighting.circuitMap,...channels};
-  const temp=new THREE.Group();
-  let illuminate;
-  // Keep one set of material textures. On a streamed arrival the full scene
-  // replaces the initial street group, so take maps from the live objects.
-  const sharedFinishes=new Map();
-  for(const o of current.objects){
-   const u=o.material?.uniforms;
-   if(!u?.albedoMap)continue;
-   for(const [key,pair] of Object.entries(surfaces)){
-    const a=u.albedoMap.value,d=u.detailMap.value;
-    if(a.image===pair[0]&&d.image===pair[1])sharedFinishes.set(key,[a,d]);
-   }
-  }
-  await new Promise(done=>{illuminate=installInterior(temp,power,tint,done,{...lighting,daylight,bakedLight,nightLight,circuitMap,sharedFinishes})});
-  return {objects:[...temp.children],nav:createNavigation(stairs,masks.map(unpack)),family:items,atelier:true,circuitMap,illuminate};
- }
- async function choose(alt){
-  if(window.streetLoad)await window.streetLoad.ready;
-  current??=furnished;
-  if(!alt)return current;
-  if(!alternative){
-   busy=true;label();
-   try{alternative=await prepare();hearth()}finally{busy=false;label()}
-  }
-  return alternative;
- }
- a.onclick=()=>changeLayout('current');
- b.onclick=()=>changeLayout('atelier');
+ fire.onclick=()=>{warm=!warm;label()};
  addEventListener('houselanguage',label);label();
- return {choose,label};
+ return {label};
 }
 function atelierCatalog(catalog){
  const item=(name,ar,center,size,turn=0)=>({name,ar,center,size,turn,parts:[]});
  catalog[28]=[
-  item('Coffee nook','ركن القهوة',[.39,16.60,8.149],[1.22,.48,3.098],90),
-  item('Stone countertop','سطح ركن القهوة',[.39,16.60,7.47],[1.22,.48,.046],90),
-  ...[1.452,1.829].map((z,i)=>item('Walnut shelf '+(i+1),'رف خشبي '+(i+1),[.29,16.60,6.6+z],[1.036,.28,.043],90)),
+  item('Coffee nook','ركن القهوة',[.39,16.79,8.149],[1.65,.48,3.098],90),
+  item('Stone countertop','سطح ركن القهوة',[.39,16.79,7.47],[1.65,.48,.046],90),
+  ...[1.452,1.829].map((z,i)=>item('Walnut shelf '+(i+1),'رف خشبي '+(i+1),[.29,16.79,6.6+z],[1.401,.28,.043],90)),
   ...(catalog[28]||[])
  ];
  catalog[3]=catalog[3].map(o=>o.name==='Coffee table'?item('Walnut coffee table','طاولة الجوز',[2.275,8.975,.243],[1.15,.8,.416],90):o);
