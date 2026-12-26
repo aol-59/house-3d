@@ -104,6 +104,10 @@ function installFamily(){
  }
  function show(){
   keys.clear();
+  stops[0][2]=furnished.atelier?'Walnut coffee table':'88 cm coffee table';
+  stops[0][3]=furnished.atelier?'طاولة قهوة من الجوز':'طاولة قهوة بقطر ٨٨ سم';
+  stops[9][2]=furnished.atelier?'Olive chair and travertine':'Footstool for film nights';
+  stops[9][3]=furnished.atelier?'كرسي زيتوني وطاولة ترافرتين':'مسند قدم لجلسة السينما';
   dialog.innerHTML='<div class="familyTop"><h2 id="familyTitle">'+t('Family comfort','راحة العائلة')+'</h2><button id="familyClose" aria-label="'+t('Close','إغلاق')+'">×</button></div>'+
    '<p>'+t('Choose a room or try a lighting scene.','اختر غرفة للجولة أو جرّب أحد أوضاع الإضاءة.')+'</p>'+
    '<div class="familyGrid">'+stops.map(([en,ar,a,b],i)=>'<button data-stop="'+i+'"><b>'+t(en,ar)+'</b><small>'+t(a,b)+'</small></button>').join('')+'</div>'+

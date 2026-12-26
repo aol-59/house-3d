@@ -109,6 +109,8 @@ Storage entrance|مدخل المستودع
 Living room renders|صور الصالة
 Living room renders ↗|صور الصالة ↗
 Step clear of the door|ابتعد قليلاً عن الباب
+Open suite door · E|افتح باب الجناح · E
+Close suite door · E|أغلق باب الجناح · E
 Open hidden door · E|افتح الباب المخفي · E
 Open entry door · E|افتح باب المدخل · E
 Open bedroom door · E|افتح باب غرفة النوم · E
@@ -189,6 +191,7 @@ Guest entrance|مدخل الضيوف
 Main entrance|المدخل الرئيسي
 Courtyard olive|زيتونة المدخل
 Family entrance|مدخل العائلة
+Suite door|باب الجناح
 Primary entry|مدخل الغرفة الرئيسية
 Primary bed|السرير الرئيسي
 Landing|بسطة الدرج
@@ -215,6 +218,7 @@ Landing bath|حمام بسطة الدرج
 Laundry|غرفة الغسيل
 Compact bath|الحمام الصغير
 Rear room|الغرفة الخلفية
+Coffee nook|ركن القهوة
 Roof landing|بسطة السطح
 Half landing|بسطة منتصف الدرج
 Turn around the railing|التف حول الدرابزين

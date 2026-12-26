@@ -1,15 +1,58 @@
 // Static light transport is evaluated in source coordinates (metres, Z up).
 // Geometry and light lookup coordinates come from the same evaluated Blender meshes.
-function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMap,daylight,glowPoints,sconces,lantern}){
+function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMap,daylight,glowPoints,sconces,lantern,sharedFinishes}){
  function decode(s){if(s instanceof Uint8Array)return s;
   const binary=atob(s),bytes=new Uint8Array(binary.length);
   for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
   return bytes;
  }
+// A single seamless, mipmapped botanical print for the arched coffee niche.
+function botanicalPaper(){
+ const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
+ canvas.width=canvas.height=1024;
+ g.fillStyle='#fdfaf5';g.fillRect(0,0,1024,1024);
+ let seed=352;
+ const rnd=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
+ function sprig(x,y,angle){
+  g.save();g.translate(x,y);g.rotate(angle);
+  const bend=(rnd()-.5)*95,h=130+90*rnd();
+  g.lineWidth=1.45;g.strokeStyle='#93816d';
+  g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(0,-h*.5,bend,-h);g.stroke();
+  for(let j=1;j<9;j++){
+   const t=j/9;
+   g.save();g.translate(bend*t*t,-h*t);
+   g.rotate((j%2?1:-1)*(.44+rnd()*.87)+bend*t/h);
+   const l=30+rnd()*52,w=l*(.13+.12*rnd());
+   g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-w,-l*.5,-w,-l*.7,3,-l);
+   g.bezierCurveTo(w*.9,-l*.8,w,-l*.4,0,0);
+   g.fillStyle=['#adae94','#c8c1a2','#dfcaae','#879581','#a29777'][Math.floor(rnd()*5)];
+   g.globalAlpha=.36+.40*rnd();g.fill();g.stroke();
+   g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(-2,-l*.4,3,-l);g.stroke();g.restore();
+  }
+  g.translate(bend,-h);
+  for(let j=0;j<6;j++){
+   g.rotate(Math.PI/3);g.beginPath();g.ellipse(0,10,5,11,0,0,Math.PI*2);
+   g.fillStyle='#debea4';g.fill();g.strokeStyle='#c6a989';g.lineWidth=.8;g.stroke();
+  }
+  g.fillStyle='#a38052';g.beginPath();g.arc(0,0,5,0,2*Math.PI);g.fill();
+  g.restore();
+ }
+ for(let j=0;j<7;j++)for(let i=0;i<7;i++){
+  const x=1024*(i+rnd()*.55)/7,y=1024*(j+rnd()*.64)/7,angle=.97*(rnd()-.5)+(j%2?.51:-.51);
+  const saved=seed;
+  for(const dx of [-1024,0,1024])for(const dy of [-1024,0,1024]){
+   seed=saved;sprig(x+dx,y+dy,angle);
+  }
+ }
+ const map=new THREE.CanvasTexture(canvas);
+ map.wrapS=map.wrapT=THREE.RepeatWrapping;
+ map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+ return map;
+}
  const night={value:0};
  const measured=!!circuitMap.catalog,lightingField=measured?study.field(circuitMap):null;
  let loaded=0;
- const textureCache=new Map();
+ const textureCache=sharedFinishes||new Map();
  function visitorTexture(src,done){
   if(typeof src==='string')return new THREE.TextureLoader().load(src,done);
   if(src.upload){
@@ -100,7 +143,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  uniform vec3 colors[32];
  #ifdef LOCAL_LIGHTS
  uniform sampler2D lightState;
- uniform vec4 slides[6];
+ uniform vec4 slides[7];
  bool shut(vec3 p,vec3 q,vec4 d){
   if((p.y-d.x)*(q.y-d.x)>=0.)return false;
   float f=(d.x-p.y)/(q.y-p.y);
@@ -120,6 +163,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
     if(cut.z<slides[0].w&&cut.x>=.64&&cut.x<=4.36&&abs(cut.x-slides[0].y)>=slides[0].z)return true;
    }
   }
+  if(pos.z>=3.3&&pos.z<6.6&&bulb.z>=3.3&&bulb.z<6.6&&shut(pos,bulb,slides[6]))return true;
   if(pos.z>6.6&&bulb.z>6.6&&shut(pos,bulb,slides[5]))return true;
   return false;
  }
@@ -195,6 +239,9 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
  uniform float night;
  uniform sampler2D noise;
  uniform vec3 pigment;
+ #ifdef BOTANICAL
+ uniform sampler2D paper;
+ #endif
  uniform float exposure;
  uniform float still,deck;
  uniform samplerCube roomProbe;
@@ -274,6 +321,9 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   vec3 bulb=lm.x>0.?sampleCircuits(lm):electricValue;
   E=E*E*4.515625*mix(skyGain,1.,night) + bulb*mix(vec3(.98,.748,.531),vec3(1.,.618,.335),night);
   vec3 base=pigment;
+  #ifdef BOTANICAL
+   base*=texture2D(paper,world.yz*1.17).rgb;
+  #endif
   float rough=.72;
   vec4 g=texture2D(noise,uv*1.18)-.5;
   float relief=0.;
@@ -335,7 +385,11 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
     base*=clamp(.61+1.15*veins,.62,1.29);
    #elif defined(FINISH)
     float grainValue=dot(albedo,vec3(.26,.61,.13));
-    base*=.67+.83*grainValue;
+    #ifdef SOFT_WEAVE
+     base*=.785+.435*grainValue;
+    #else
+     base*=.67+.83*grainValue;
+    #endif
    #else
     base*=albedo;
    #endif
@@ -485,6 +539,30 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   #ifdef ACCENT_LIGHT
     c+=outputGain*pigment*3.6;
    #endif
+  #ifdef LIMESTONE
+   vec4 cut=texture2D(noise,uv*vec2(.72,3.5));
+   float pores=smoothstep(.62,.87,texture2D(noise,uv*vec2(4.,9.)).a);
+   c*=.93+.18*cut.g-.21*pores;
+  #endif
+  #ifdef HEARTH
+   vec2 fireUV=vec2((world.y-12.837)/1.394,(world.z-6.847)/.292);
+   float rim=smoothstep(.0,.04,min(fireUV.x,1.-fireUV.x))*smoothstep(.0,.075,min(fireUV.y,1.-fireUV.y));
+   float v=fireUV.y;
+   float flicker=texture2D(noise,fireUV*vec2(1.9,.14)).g-.5;
+   float u=fireUV.x+.011*sin(v*7.+fireUV.x*37.)+.005*sin(v*5.+fireUV.x*85.)+flicker*.013;
+   float f=0.;
+   for(int i=0;i<3;i++){
+    float layer=float(i);
+    float p=u*(14.+layer*6.)+layer*.56+.21*v*cos(u*28.+layer*5.);
+    float h0=fract(sin(floor(p)*32.17+layer*4.3)*784.725);
+    float t=v/(.22+.65*h0);
+    float cut=1.-smoothstep(.05,.53,abs(fract(p)-.5)+.35*t);
+    f+=cut*(1.-smoothstep(.35,1.,t))*(1.-.19*layer);
+   }
+   float heat=max(0.,.77*f+.9*exp(-v*5.)+.21*flicker);
+   vec3 glow=vec3(1.25,.19,.018)*heat+vec3(1.7,1.03,.28)*pow(heat,3.)+vec3(.24,.044,.01)*exp(-v*2.7);
+   c+=fixture*rim*glow;
+  #endif
    gl_FragColor=vec4(softFilm(c*exposure),opacity);
   #include <colorspace_fragment>
  }`;
@@ -535,7 +613,22 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   if(name.startsWith('lr/')){
    defines.PILOT=1;if(name.includes('|'))defines.STAND=1;
    const tag=name==='lr/Screen walnut'?'Smoked walnut':name.slice(3).split('|')[0].replace(/@$/,'');
-   if(tag==='Ice LED'||tag==='Iris LED'||tag==='Terrace opal'){
+   if(['Cashmere','Dove','Forest','Woven moss','Mushroom','Espresso'].includes(tag)){
+    defines.FABRIC=defines.SOFT_WEAVE=1;
+   }else if(tag==='Pale oak')defines.OAK=1;
+   else if(['Dark walnut','Oiled walnut'].includes(tag))defines.NUT=1;
+   else if(tag==='Travertine'){defines.TILE=1;defines.LIMESTONE=1}
+   else if(tag==='Glaze')defines.CERAMIC=1;
+   else if(tag==='Antique gold'||tag==='Satin steel')defines.METAL=1;
+   else if(tag==='Botanical'){
+    defines.BOTANICAL=1;
+    uniforms.paper={value:botanicalPaper()};
+   }
+   else if(tag==='Coffee opal'){
+    defines.ACCENT_LIGHT=1;sources.push([28,v=>fixture.value=v]);
+   }
+   else if(tag==='Hearth')defines.HEARTH=1;
+   else if(tag==='Ice LED'||tag==='Iris LED'||tag==='Terrace opal'){
     defines.ACCENT_LIGHT=1;sources.push([tag==='Terrace opal'?23:27,v=>fixture.value=v]);
    }
    if(tag==='Flat weave')defines.UNDERLAY=1;
@@ -565,8 +658,8 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
   // Extend the existing calibrated fabric and walnut scans to secondary rooms.
   if(!defines.MAPPED&&(defines.OAK||defines.NUT||defines.FABRIC)){
    const wood=defines.OAK||defines.NUT,carpet=defines.RUG;
-   const [a,d]=loadSurface(wood?'natural_walnut_veneer':carpet?'poly_wool_herringbone':name==='ivory'?'wool_boucle':'rough_linen');
-   Object.assign(uniforms,{albedoMap:{value:a},detailMap:{value:d},repeats:{value:wood?.78:carpet?.7:1.65}});
+   const [a,d]=loadSurface(wood?'natural_walnut_veneer':carpet?'poly_wool_herringbone':name==='ivory'?'wool_boucle':name==='lr/Cashmere'?'poly_wool_herringbone':'rough_linen');
+   Object.assign(uniforms,{albedoMap:{value:a},detailMap:{value:d},repeats:{value:wood?.78:carpet?.7:defines.SOFT_WEAVE?2.85:1.65}});
    defines.MAPPED=1;defines.FINISH=1;
    if(!wood)defines.TEXTILE=1;
   }
@@ -574,7 +667,7 @@ function installInterior(scene,power,tint,ready,{bakedLight,nightLight,circuitMa
    const which=new Float32Array(count);
    for(let j=0;j<count;j++){
     const u=pos[j*3],v=-pos[j*3+2],z=pos[j*3+1];
-    const circuitId=defines.LAMP?Number(name.slice(4)):defines.READING?(v<5.195&&z<.5?1:3):name.includes('Terrace opal')?23:27;
+    const circuitId=defines.LAMP?Number(name.slice(4)):defines.READING?(v<5.195&&z<.5?1:3):name.includes('Coffee opal')?28:name.includes('Terrace opal')?23:27;
     which[j]=lightingField.nearest(circuitId,u,v,z)?.id||0;
    }
    g.setAttribute('luminaire',new THREE.BufferAttribute(which,1));

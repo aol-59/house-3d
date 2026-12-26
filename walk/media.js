@@ -129,9 +129,11 @@ function installMedia(){
  setStand();
  add(23,1.851,1.041,4.543,7.885,13.534,true);
  add(27,.998,.423,7.548,7.873,19.589,true,nightDrive());
+ const syncPhotos=housePhotographs(screens);
  let activeSet=furnished,fins=furnished.objects.filter(o=>o.name==='lr/Screen walnut');
  let slats=query.get('back')!=='open',pointer=null;
  function sync(){
+  syncPhotos();
   if(activeSet!==furnished){
    activeSet=furnished;
    head=furnished.objects.filter(o=>o.name.endsWith('|head'));
@@ -169,4 +171,98 @@ function installMedia(){
  },true);
  sync();
  return {sync,display,fins,screens};
+}
+
+// Actual print faces in plan metres, with a slim, warm white mount.
+// Keep the same light controls as the backing canvas in each independent bake.
+function housePhotographs(screens){
+ const files=JSON.parse($('assets').textContent).photos;
+ const frames=[
+  ['dunes',.386,9.02,1.836,2.044,1.075,.423],
+  ['cypress',.2155,15.43,1.63,1.309,.929,.231],
+  ['alpine',4.0675,6.48,4.995,1.309,.759,4.084],
+  ['hills',.2165,12.33,4.935,1.169,.819,.232],
+  ['forest',.2145,13.8,8.245,1.359,.779,.230]
+ ];
+ const pictures=new Map(),started=new WeakSet();
+ function photo(name,ratio){
+  if(!pictures.has(name)){
+   const job=new Promise((resolve,reject)=>{
+    new THREE.TextureLoader().load(files[name],tex=>{
+     const shape=tex.image.width/tex.image.height;
+     tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+     tex.repeat.set(Math.min(1,ratio/shape),Math.min(1,shape/ratio));
+     tex.offset.set((1-tex.repeat.x)*.5,(1-tex.repeat.y)*(name==='stars'?.18:.50));
+     tex.name=name;resolve(tex);
+    },undefined,reject);
+   });
+   pictures.set(name,job);
+   job.catch(()=>pictures.delete(name));
+  }
+  return pictures.get(name);
+ }
+ function display(id,name){
+  const mesh=screens.get(id).mesh;
+  const {width,height}=mesh.geometry.parameters;
+  photo(name,width/height).then(tex=>{
+   mesh.material.map=tex;mesh.material.needsUpdate=true;dirty=true;
+  }).catch(()=>{}); // The built-in wallpaper is available during loading or a failed request.
+ }
+ function hang(room,[name,back,cy,cz,w,h,front]){
+  const panel=room.objects.find(o=>o.name===(name==='dunes'?'lr/Parchment':'inkpaper'));
+  if(!panel)return;
+  const attr=panel.geometry.attributes,pt=attr.position;
+  const U=[],V=[];
+  for(let j=0;j<pt.count;j++){
+   if(Math.abs(pt.getX(j)-back)>.002||Math.abs(pt.getY(j)-cz)>h*.51||
+      Math.abs(-pt.getZ(j)-cy)>w*.51||!attr.litUV.getX(j))continue;
+   U.push(attr.litUV.getX(j));V.push(attr.litUV.getY(j));
+  }
+  if(U.length!==4)return;
+  const trim=name==='dunes'?.022:.036;
+  photo(name,(w-2*trim)/(h-2*trim)).then(tex=>{
+   const plane=new THREE.PlaneGeometry(w,h),uv=plane.attributes.uv;
+   // Sample a clean strip of the existing canvas above the old raised motifs.
+   // This preserves the picture wash and removes the old relief's contact shadows.
+   const light=[],u0=Math.min(...U),v0=Math.min(...V),du=Math.max(...U)-u0,dv=Math.max(...V)-v0;
+   for(let j=0;j<4;j++)light.push(u0+(.065+.87*uv.getX(j))*du,v0+(.897+.061*uv.getY(j))*dv);
+   plane.setAttribute('litUV',new THREE.Float32BufferAttribute(light,2));
+   for(const key of ['bounced','afterDark','circuit','circuitExtra'])plane.setAttribute(key,new THREE.Float32BufferAttribute(new Float32Array(12),3));
+   const m=panel.material;
+   const uniforms={...m.uniforms,printMap:{value:tex},mount:{value:new THREE.Vector2(trim/w,trim/h)},
+    crop:{value:new THREE.Vector4(tex.repeat.x,tex.repeat.y,tex.offset.x,tex.offset.y)}};
+   const fragmentShader=m.fragmentShader.replace('uniform vec3 pigment;', 'uniform vec3 pigment; uniform sampler2D printMap; uniform vec2 mount; uniform vec4 crop;')
+    .replace('vec3 base=pigment;',`
+     vec2 st=(surfaceUV-mount)/(1.-2.*mount);
+     vec2 edge=min(st,1.-st);
+     vec2 inside=smoothstep(vec2(0.),max(fwidth(st),vec2(.0001)),edge);
+     vec3 printColor=texture2D(printMap,st*crop.xy+crop.zw).rgb;
+     vec3 base=mix(vec3(.85,.787,.69),.014+printColor*.91,inside.x*inside.y);
+    `);
+   const material=new THREE.ShaderMaterial({uniforms,defines:{...m.defines,PLASTER:1},vertexShader:m.vertexShader,fragmentShader});
+   const print=new THREE.Mesh(plane,material);
+   print.name='Print '+name;print.position.set(front,cz,-cy);print.rotation.y=Math.PI/2;
+   room.objects.push(print);
+   if(layout===room)scene.add(print);
+   dirty=true;
+  }).catch(()=>{started.delete(room)});
+ }
+ let televisions=false;
+ function refresh(){
+  if(window.streetLoad||!lightReady||!furnished.family||layout!==furnished)return;
+  if(!televisions){
+   televisions=true;
+   for(const [id,name] of [[3,'reflection'],[2,'alula'],[23,'sunset'],[27,'stars']])display(id,name);
+  }
+  if(started.has(furnished))return;
+  started.add(furnished);
+  for(const frame of frames)if(!furnished.objects.some(o=>o.name==='Print '+frame[0]))hang(furnished,frame);
+ }
+ function begin(){
+  if(window.streetLoad)window.streetLoad.ready.then(begin);
+  else if(!lightReady)requestAnimationFrame(begin);
+  else refresh();
+ }
+ requestAnimationFrame(begin);
+ return refresh;
 }

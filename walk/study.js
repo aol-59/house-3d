@@ -2,7 +2,7 @@
 function createStudy(dimFor=()=>1){
  const t=(en,ar)=>houseLanguage.arabic?ar:en;
  const names={'Downlight':'إضاءة سقفية','Wall light':'إضاءة جدارية','Pendant':'إضاءة معلقة','Reading lamp':'مصباح القراءة','Counter lights':'إنارة سطح المطبخ','Tree uplight':'إضاءة الشجرة','Lantern':'فانوس','Bedside lamp':'مصباح السرير','Floor lamp':'مصباح أرضي','Back strip':'الشريط الخلفي','Console strip':'شريط الخزانة','Slat lighting':'إضاءة الشرائح','Side strip':'شريط جانبي','Picture light':'إضاءة اللوحة','Desk strip':'شريط المكتب','Media strip':'شريط التلفزيون','Shelf lighting':'إضاءة الرف','Accent':'إضاءة ديكور'};
- const fields=new Map(),planes=Array.from({length:6},()=>new THREE.Vector4());
+ const fields=new Map(),planes=Array.from({length:7},()=>new THREE.Vector4());
  let solo=null,opened=false,room='',picked='',cell=-1,level=1,last='',activeField=null;
  // Optional 1-based fixture in the initial room only. No saved settings change.
  let initialSolo=Number(new URLSearchParams(location.search).get('solo'));
@@ -48,21 +48,25 @@ function createStudy(dimFor=()=>1){
   fields.set(data,api);return api;
  }
  function slidePositions(){
-  ['divider','bath','bed','driver','shower','gamingBath'].forEach((name,i)=>{
+  ['divider','bath','bed','driver','shower','gamingBath','suite'].forEach((name,i)=>{
    const d=doorsUI.doors.find(v=>v.key===name),p=planes[i];
    // The split divider has two stacks and a clear centre opening.
+   if(name==='suite'){
+    p.set(d.at,d.lo+d.value*d.travel,d.hi,layout.atelier?d.h+stairs.H:0);
+    return;
+   }
    if(d.split)p.set(d.at,(d.hi+d.lo)/2,d.value*d.travel,d.h);
    else p.set(d.at,d.lo+d.value*d.travel,d.hi+d.value*d.travel,d.h+d.level*stairs.H);
   });
  }
  function visible(pt,f){
   const src=f.center;
-  for(let i=0;i<6;i++){
+  for(let i=0;i<planes.length;i++){
    const p=planes[i],k=i===2?0:1;
    if((pt[k]-p.x)*(src[k]-p.x)>=0)continue;
    const u=(p.x-pt[k])/(src[k]-pt[k]);
    const a=pt[1-k]+(src[1-k]-pt[1-k])*u,z=pt[2]+(src[2]-pt[2])*u;
-   if(z>=p.w||z<(i===5?6.6:0))continue;
+   if(z>=p.w||z<(i===5?6.6:i===6?stairs.H:0))continue;
    if(i===0?(a>=.64&&a<=4.36&&Math.abs(a-p.y)>=p.z):(a>=p.y&&a<=p.z))return false;
   }
   return true;

@@ -1,7 +1,9 @@
 // Coordinates use the source plan in metres. Both collision and drawing use the same motion.
 function installDoors(locked=()=>false){
  const button=$('doorAction'),ray=new THREE.Raycaster();
- const doors=Object.entries(doorPlan).map(([key,d])=>({level:0,...d,key,value:0,goal:0,hold:false,parts:[]}));
+ const doors=Object.entries({...doorPlan,
+  suite:{axis:'x',at:9.875,lo:.15,hi:1.40,level:1,h:3.10,travel:1.265}
+ }).map(([key,d])=>({level:0,...d,key,value:0,goal:0,hold:false,parts:[]}));
  let active=null,lastLayout=null,down=null;
  function space(d,p){
   const u=p[d.axis],v=p[d.axis==='x'?'y':'x'];
@@ -41,6 +43,7 @@ function installDoors(locked=()=>false){
  }
  // Only offer doors from the spaces directly adjoining them.
  function adjacent(key,p){
+  if(key==='suite')return p.y>8.60&&p.x>=.15&&p.x<=(p.y<9.80?2.10:1.40);
   if(key==='divider')return p.x<(p.y<11.80?4.30:4.85);
   if(key==='entrance')return p.x>5.94&&p.y>8&&p.y<16;
   if(key==='gamingBath')return p.x>=5.85&&p.y>=17.40;
@@ -74,7 +77,7 @@ function installDoors(locked=()=>false){
   active=next;
   button.hidden=!next||!$('settings').hidden||!$('lightPanel').hidden;
   if(next){
-   const name={gamingBath:'bathroom door',driver:'street door',shower:'bathroom door',divider:'hidden door',entrance:'entry door',bed:'bedroom door',bath:'bathroom door',store:'storage door'}[next.key];
+   const name={suite:'suite door',gamingBath:'bathroom door',driver:'street door',shower:'bathroom door',divider:'hidden door',entrance:'entry door',bed:'bedroom door',bath:'bathroom door',store:'storage door'}[next.key];
    const text=(next.goal?'Close ':'Open ')+name+' · E';
    if(button.textContent!==houseLanguage.t(text))button.textContent=text;
   }
@@ -82,9 +85,9 @@ function installDoors(locked=()=>false){
  function blocked(a,b){
   if(layout===originalRoom||a.layer!==b.layer)return false;
   for(const d of doors){
-   if(d.level!==a.layer)continue;
+   if(!d.parts.length||d.level!==a.layer)continue;
    const old=space(d,a),now=space(d,b);
-   if(adjacent(d.key,a)&&!locked(d.key)&&!d.hold&&now.gap<.75&&Math.abs(now.v)<Math.abs(old.v)-.00001&&now.u>d.lo-.03&&now.u<d.hi+.03)d.goal=1;
+   if(d.key!=='suite'&&adjacent(d.key,a)&&!locked(d.key)&&!d.hold&&now.gap<.75&&Math.abs(now.v)<Math.abs(old.v)-.00001&&now.u>d.lo-.03&&now.u<d.hi+.03)d.goal=1;
    const distance=gapToLeaf(d,b,d.value);
    if(distance<.192&&distance<gapToLeaf(d,a,d.value)-.000001)return true;
   }
