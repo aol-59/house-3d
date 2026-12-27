@@ -295,7 +295,7 @@ function redrawTour(){
  if(renderer.getContext().isContextLost()){prev=now;requestAnimationFrame(tick);return}
 
  const dt=Math.min(.04,(now-prev)/1000);prev=now;
- sunClock.tick(now);doorsUI.tick(dt);privacy.tick(dt);
+ systems.tick(now);sunClock.tick(now);doorsUI.tick(dt);privacy.tick(dt);
  const vertical=+keys.has('w')-keys.has('s');
  if(vertical){pitch=clampPitch(pitch+vertical*dt*1.05);dirty=true}
  const f=+keys.has('arrowup')-keys.has('arrowdown'),r=+keys.has('d')-keys.has('a'),turn=+keys.has('arrowright')-keys.has('arrowleft');
