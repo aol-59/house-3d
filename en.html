@@ -453,7 +453,8 @@ body:has(#settings:not([hidden]),#sunPanel:not([hidden]),#lightPanel:not([hidden
  #systemsPanel button,#systemsPanel select{height:32px}
 }
 #roofStudy[hidden]{display:none!important}
-#systemsPanel #sysPdf{background:#164942;color:#fff;font-weight:600}
+#systemsPanel .sysGrid a{display:grid;place-items:center;min-height:36px;text-align:center;border-radius:10px;color:white;background:#164942;font-weight:600;text-decoration:none}
+#systemsPanel .sysGrid a:hover{background:#25675e}
 #systemsPanel .sh strong{font:700 16px system-ui}
 #systemsPanel{overscroll-behavior:contain;touch-action:pan-y}
 </style>
@@ -461,6 +462,7 @@ body:has(#settings:not([hidden]),#sunPanel:not([hidden]),#lightPanel:not([hidden
  <div class="sh"><strong id="sysTitle"></strong><button id="sysClose" type="button">×</button></div>
  <div class="sysGrid"><select id="sysFloor"></select><select id="sysType"></select></div>
  <div class="sysGrid sysPick"><select id="sysPoint"></select><button id="sysGo" type="button"></button></div>
+ <div class="sysGrid"><a id="sysPhotos" href="services-photos.html" target="_blank" rel="noopener"></a><a id="sysPhotoPdf" href="services-photos.pdf" target="_blank" rel="noopener"></a></div>
  <button type="button" id="sysPdf"></button>
  <div id="sysInfo"></div><canvas hidden id="roofStudy" width="420" height="140" style="position:static;width:100%;height:auto;pointer-events:none"></canvas>
  <div class="sysGrid"><button id="sysLines" type="button" aria-pressed="true"></button><button id="sysCsv" type="button"></button></div>
@@ -537,4 +539,4 @@ body.meterOpen :is(#measure,#roomRulers),body.clean #luxPanel,body:has(#settings
 #luxPanel input{width:100%;accent-color:#ffdf99;margin:3px 0 8px}
 @media(max-width:630px),(max-height:720px){#luxPanel{left:8px;top:118px;max-height:calc(100dvh - 195px);width:204px;padding:9px}#luxPanel button,#luxPanel select{font-size:11px}#luxGrid{max-height:96px}}
 </style><script src="walk/three.min.js?v=170c6789f43217c9"></script>
-<script src="walk/scene.js?v=754a17b298ccf62c"></script><script src="walk/controls.js?v=789969b808cb0005"></script><script>openVisitorTour()</script></html>
+<script src="walk/scene.js?v=754a17b298ccf62c"></script><script src="walk/controls.js?v=07240805bf8730ad"></script><script>openVisitorTour()</script></html>

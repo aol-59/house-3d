@@ -3410,6 +3410,8 @@ function installSystems(){
  function labels(){
   button.textContent=t('Services','التمديدات');$('sysTitle').textContent=t('Proposed services','مقترح التأسيس');
   $('sysGo').textContent=t('View','اعرض');$('sysClose').ariaLabel=t('Close','إغلاق');
+  $('sysPhotos').textContent=t('Room photos · AR','صور التمديدات');
+  $('sysPhotoPdf').textContent=t('Photo PDF · AR','ملف الصور · PDF');
   $('sysPdf').textContent=t('Download plans & elevations · PDF','تصدير المساقط والواجهات · PDF');
   $('sysCsv').textContent=t('Schedule · CSV','جدول النقاط · CSV');
   $('sysLines').textContent=lines?t('Hide routes','إخفاء المسارات'):t('Show routes','إظهار المسارات');
@@ -3430,6 +3432,7 @@ function installSystems(){
  function select(){
   active=points.find(d=>uid(d)===pick.value);
   const d=active;
+  $('sysPhotos').href='services-photos.html'+(d?'#'+uid(d):'#floor'+level.value);
   const note=d?uid(d)+' · '+room(d)+' · '+name(d)+'\n'+t('Height ','ارتفاع ')+Math.round(d.h*100)+' '+t('cm','سم')+'   ·   X '+d.x.toFixed(2)+'   Y '+d.y.toFixed(2)+
     (d.od?'\n'+t('Upper roof','السطح العلوي')+' '+d.od.map(v=>v.toFixed(2)).join(' / ')+t(' · refrigerant / drain / supply',' · نحاس وصرف وتغذية'):'')
    :t('Blue · data / orange · power / purple · controls\nMint · AC lines / green · condensate','أزرق للشبكة · برتقالي للكهرباء · بنفسجي للتحكم\nفيروزي للنحاس · أخضر لصرف المكيف');
@@ -3542,7 +3545,12 @@ function installSystems(){
   built.shadePlates();
  }
  addEventListener('houselanguage',labels);labels();
- if(new URLSearchParams(location.search).get('services')==='1')requestAnimationFrame(()=>show(true));
+ const params=new URLSearchParams(location.search);
+ if(params.get('services')==='1')requestAnimationFrame(async()=>{
+  await show(true);
+  const d=points.find(item=>uid(item)===params.get('point'));
+  if(d){level.value=String(d.f);filter.value='';active=d;list();focus()}
+ });
  return {update};
 }
 
