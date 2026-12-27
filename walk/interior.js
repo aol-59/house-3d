@@ -55,18 +55,10 @@ function botanicalPaper(){
  const textureCache=sharedFinishes||new Map();
  function visitorTexture(src,done){
   if(typeof src==='string')return new THREE.TextureLoader().load(src,done);
-  if(src.resident){
-   window.streetLoad.track(src,src.resident);
-   queueMicrotask(done);return src.resident;
-  }
-  if(src.upload){
-   const tex=new THREE.Texture();
-   // Apply the atlas filters set by installInterior before sending pixels.
-   queueMicrotask(()=>{
-    try{src.upload(tex);done()}
-    catch(error){if(window.streetLoad?.uploadError)window.streetLoad.uploadError(error);else throw error}
-   });
-   return tex;
+  const resident=window.streetLoad?.resident(src);
+  if(resident){
+   window.streetLoad.track(src,resident);
+   queueMicrotask(done);return resident;
   }
   const texture=new THREE.Texture(src);
   window.streetLoad?.track(src,texture);

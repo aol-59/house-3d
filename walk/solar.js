@@ -181,7 +181,8 @@ function installSunShadows(renderer){
   try{renderer.render(casters,camera)}finally{renderer.setRenderTarget(previous)}
   changed=false;
  }
- return {uniforms,aim,render,additions};
+ function invalidate(){lastLayout=null;changed=true;cacheKey=''}
+ return {uniforms,aim,render,additions,invalidate};
 }
 
 // A small comparison filter softens the silhouette of moved furniture.

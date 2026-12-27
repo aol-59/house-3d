@@ -55,7 +55,7 @@ function visitorStorage(plan){
   try{
    const cache=await caches.open('visitor-tour:'+root);
    const keys=new Set((await cache.keys()).map(req=>req.url));
-   return [...Object.values(plan.street).flat().map(([url])=>url),...plan.geometry.map(g=>g.file),...Object.values(plan.images).flat().map(([url])=>url)].every(url=>keys.has(new URL(url,root).href));
+   return [...Object.values(plan.lighting).map(([url])=>url),...plan.geometry.map(g=>g.file),...Object.values(plan.images).flat().map(([url])=>url)].every(url=>keys.has(new URL(url,root).href));
   }catch{return false}
  }
  return {save,hasRooms};
@@ -196,55 +196,19 @@ const openVisitorTour=(()=>{
    return out;
   });
  }
- // Each texel is present in exactly one lossless plane. Black elsewhere
- // is the identity for addition, including low-order circuit weights.
- function combine(front,...planes){
-  const w=front.naturalWidth,h=front.naturalHeight;
-  if(w!==4096||h!==4096||planes.some(p=>p.naturalWidth!==w||p.naturalHeight!==h))
-   throw Error('Incomplete lighting atlas');
-  return {src:planes[planes.length-1].src,upload(texture){
-   // Only one temporary surface, even on phones with a small canvas budget.
-   // Retain the compressed image sources for WebGL context restoration.
-   function send(){
-    const canvas=document.createElement('canvas');
-    canvas.width=w;canvas.height=h;
-    try{
-     const ctx=canvas.getContext('2d',{alpha:false,colorSpace:'srgb'});
-     ctx.drawImage(front,0,0);
-     ctx.globalCompositeOperation='lighter';
-     for(const img of planes)ctx.drawImage(img,0,0);
-     texture.image=canvas;
-     texture.needsUpdate=true;
-     renderer.initTexture(texture);
-    }catch(error){
-     if(!window.streetLoad)failed();
-     throw error;
-    }finally{
-     texture.image=front;
-     canvas.width=canvas.height=0;
-    }
-   }
-   send();
-   const canvas=renderer.domElement;
-   if(texture.restoreAtlas)canvas.removeEventListener('webglcontextrestored',texture.restoreAtlas);
-   else texture.addEventListener('dispose',()=>canvas.removeEventListener('webglcontextrestored',texture.restoreAtlas));
-   texture.restoreAtlas=send;
-   canvas.addEventListener('webglcontextrestored',send);
-  }};
- }
  async function fast(){
   // The entrance stays walkable while the saved house is decoded too.
   // No synchronous cache inventory scan on the path to the first frame.
   if(entrance&&controlled)setLabel('Opening the street entrance','جارٍ فتح مدخل المنزل');
-  const planes=entrance?Object.entries(plan.gate.maps).map(([k,a])=>[k,[a]]):Object.entries(plan.street);
+  const planes=Object.entries(entrance?plan.gate.maps:plan.lighting);
   const materials=entrance?finishes.filter(([k])=>plan.gate.finishes.includes(k)):finishes;
   const models=entrance?plan.gate.geometry:direct?ground:plan.geometry;
-  const images=[...materials.flatMap(([,v])=>v),...planes.flatMap(([,v])=>staged?[v[0]]:v)];
+  const images=[...materials.flatMap(([,v])=>v),...planes.map(([,v])=>v)];
   size=images.reduce((s,[,n])=>s+n,0)+models.reduce((s,x)=>s+x.size,0);
   progress();
   const mesh=geometry(models);
   // Let the largest images start while the worker opens its requests.
-  planes.sort((a,b)=>b[1][0][1]-a[1][0][1]);
+  planes.sort((a,b)=>b[1][1]-a[1][1]);
   materials.sort((a,b)=>b[1][0][1]-a[1][0][1]);
   // Fetch the entry code in parallel, but execute it only after the data
   // globals and renderer dependencies are installed.
@@ -263,7 +227,7 @@ const openVisitorTour=(()=>{
    }
    const saved=entrance&&controlled?storage.hasRooms():Promise.resolve(false);
    const bySize=new Map([...images].sort((a,b)=>b[1]-a[1]).map(a=>[a,image(a)]));
-   const maps=Object.fromEntries(planes.map(([key,[a]])=>[key,bySize.get(a)]));
+   const maps=Object.fromEntries(planes.map(([key,a])=>[key,bySize.get(a)]));
    const surfaces=Object.fromEntries(materials.map(([key,list])=>[key,list.map(a=>bySize.get(a))]));
    const initial=await mesh;
    const daylight=direct?assemble(initial):initial;
@@ -274,7 +238,7 @@ const openVisitorTour=(()=>{
   }
   const [daylight,maps,surfaces]=await Promise.all([
    mesh,
-   Promise.all(planes.map(async([key,list])=>[key,combine(...await Promise.all(list.map(a=>loadImage(a))))])),
+   Promise.all(planes.map(async([key,a])=>[key,await loadImage(a)])),
    Promise.all(materials.map(async([k,v])=>[k,await Promise.all(v.map(asset=>loadImage(asset)))]))
   ]);
   return {daylight:assemble(daylight),maps:Object.fromEntries(maps),surfaces:Object.fromEntries(surfaces)};
@@ -284,9 +248,9 @@ const openVisitorTour=(()=>{
  function stream(data){
   window.tourReady=false;
   const panel=byId('roomLoad'),msg=byId('roomStatus'),retry=byId('roomRetry');
-  const textures=new Map(),parts=[],layers=[],sharedFinishes=new Map();
+  const textures=new Map(),parts=[],reuse=new Map(),sharedFinishes=new Map();
   let through=direct?0:-1;
-  if(direct){parts.push(...data.initial);layers.push(data.maps)}
+  if(direct)parts.push(...data.initial);
   data.initial=null;
   function destination(value){
    const floor=places[+value][0][0];
@@ -300,9 +264,9 @@ const openVisitorTour=(()=>{
   const remaining=finishes.filter(([k])=>!data.surfaces[k]);
   const court=plan.gate.court;
   const courtSize=court.geometry.reduce((s,g)=>s+g.size,0)+Object.values(court.maps).reduce((s,a)=>s+a[1],0);
-  const assets=[...remaining.flatMap(([,v])=>v),...Object.values(plan.street).flat()];
+  const assets=[...remaining.flatMap(([,v])=>v),...Object.values(plan.lighting)];
   const total=courtSize+plan.geometry.reduce((s,g)=>s+g.size,0)+assets.reduce((s,a)=>s+a[1],0);
-  let completed=direct?courtSize+ground.reduce((n,g)=>n+g.size,0)+Object.values(plan.street).reduce((n,list)=>n+list[0][1],0):0;
+  let completed=direct?courtSize+ground.reduce((n,g)=>n+g.size,0)+Object.values(plan.lighting).reduce((n,a)=>n+a[1],0):0;
   let finished=completed;
   function status(){
    const ar=Arabic();
@@ -367,7 +331,7 @@ const openVisitorTour=(()=>{
   }
   async function house(courtyard,saved=false,level=0){
    const models=courtyard?court.geometry:plan.geometry.filter(g=>g.floor===level);
-   const maps=courtyard?Object.entries(court.maps):Object.entries(plan.street).map(([k,list])=>[k,list[level]]);
+   const maps=level?[]:Object.entries(courtyard?court.maps:plan.lighting);
    const fabrics=level?[]:saved?remaining:remaining.filter(([key])=>courtyard===(key==='rough_linen'));
    const offset=saved?courtSize:completed;
    const bytes=[],attempt={active:true};
@@ -398,25 +362,16 @@ const openVisitorTour=(()=>{
    else if(!level)await opening;
    await frame();
    Object.assign(surfaces,Object.fromEntries(materials));
-   const rawMeshes=meshes,layer=Object.fromEntries(atlas);
-   if(courtyard){
-    meshes=[...data.daylight,...meshes];
-    atlas=atlas.map(([k,img])=>[k,combine(data.maps[k],img)]);
-   }else{
-    meshes=assemble(parts.concat(rawMeshes));
-    if(level){
-     // Already-visible texels never change. Reuse the same five GPU maps
-     // and spread uploads over successive frames while the visitor walks.
-     for(const pair of atlas){
-      const [key,img]=pair;
-      const next=combine(...layers.map(layer=>layer[key]),img);
-      const tex=textures.get(data.maps[key]);
-      await frame();
-      next.upload(tex);
-      next.resident=tex;
-      pair[1]=next;
-     }
-    }
+   const rawMeshes=meshes;
+   meshes=courtyard?[...data.daylight,...meshes]:assemble(parts.concat(rawMeshes));
+   // All storeys share the complete lossless light maps. Retain the actual
+   // image as the Three.js source, even after the final texture upload.
+   if(level)atlas=Object.entries(data.maps);
+   reuse.clear();
+   for(const [key,img] of atlas){
+    if(img.naturalWidth!==4096||img.naturalHeight!==4096)throw Error('Invalid lighting image');
+    const resident=textures.get(data.maps[key]);
+    if(resident)reuse.set(img,resident);
    }
    const {bakedLight,nightLight,...controls}=Object.fromEntries(atlas);
    const lighting={...visitorScene.circuitMap,...controls};
@@ -424,18 +379,21 @@ const openVisitorTour=(()=>{
    textures.clear();
    const temp=new THREE.Group();
    let apply;
-   // Keep the current stage intact through the last GPU upload, so a
-   // retry never depends on a partially installed set of textures.
-   await new Promise((done,fail)=>{
-    window.streetLoad.uploadError=fail;
+   // Prepare the replacement scene before updating any visible light maps.
+   await new Promise(done=>{
     apply=installInterior(temp,power,tint,done,{...visitorScene,daylight:meshes,bakedLight,nightLight,circuitMap:lighting,sharedFinishes});
    }).catch(error=>{
     textures.clear();
     for(const [src,tex] of previousTextures)textures.set(src,tex);
     release(temp.children);
     throw error;
-   }).finally(()=>{window.streetLoad.uploadError=null});
+   });
    await frame();
+   // Keep the same five GPU allocations across gate, courtyard and rooms.
+   for(const [img,tex] of reuse){
+    if(tex.image!==img){tex.image=img;tex.needsUpdate=true}
+   }
+   reuse.clear();
    data.maps=Object.fromEntries(atlas);
    data.daylight=meshes;
    Object.assign(window,{daylight:meshes,bakedLight,nightLight,circuitMap:lighting});
@@ -459,7 +417,7 @@ const openVisitorTour=(()=>{
     window.streetLoad.atDoor=false;
     if(saved){window.streetLoad.outside=false;leaves.length=0}
     through=level;
-    parts.push(...rawMeshes);layers.push(layer);
+    parts.push(...rawMeshes);
     if(jump&&destination(jump)<=through){menu.value=jump;jump=null;start()}
    }
    media.sync();
@@ -536,6 +494,7 @@ const openVisitorTour=(()=>{
   }
   window.streetLoad={ready,hinge,prepareStreet,outside:entrance,atDoor:false,
    get floor(){return through},
+   resident(src){return reuse.get(src)},
    track(image,texture){textures.set(image,texture)},
    begin(){if(!started){
     started=true;

@@ -283,7 +283,17 @@ onkeydown=e=>{
 onkeyup=e=>keys.delete(keyName(e));onblur=()=>keys.clear();
 function free(u,v){return nav.clear(walker.layer,u,v)}
 let prev=performance.now();
-function tick(now){
+function redrawTour(){
+  if(document.hidden||renderer.getContext().isContextLost())return;
+  sunShadows.invalidate();
+  dirty=true;
+ }
+ canvas.addEventListener('webglcontextrestored',redrawTour);
+ document.addEventListener('visibilitychange',redrawTour);
+ addEventListener('pageshow',redrawTour);
+ function tick(now){
+ if(renderer.getContext().isContextLost()){prev=now;requestAnimationFrame(tick);return}
+
  const dt=Math.min(.04,(now-prev)/1000);prev=now;
  sunClock.tick(now);doorsUI.tick(dt);privacy.tick(dt);
  const vertical=+keys.has('w')-keys.has('s');
