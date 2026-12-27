@@ -233,7 +233,6 @@ const media=installMedia(),measures=installMeasures();let seated=false;
 const doorsUI=installDoors(()=>!!(window.streetLoad?.outside||window.streetLoad?.atDoor)),drawMirror=installMirror();
 const privacy=installPrivacy();
 const openAt=new URLSearchParams(location.search);
-if(openAt.get('divider')==='open')doorsUI.doors[0].goal=doorsUI.doors[0].value=1;
 menu.value=openAt.has('street')?'0':({suite:'36',coffee:'37',entry:'5',wall:'6',window:'7',lobby:'8',bed:'9',bath:'10',store:'11',dress:'16',tv:'22',sofa:'23',majlis:'24',seated:'25',driverDoor:'26',driver:'27',driverBath:'28',gaming:'21',living5:'18',sofa5:'29',glass:'30',majlisTV:'31',stair1:'32',stair2:'33',front:'1',living:'3',frontMajlis:'3',dining:'34',kitchen:'4',tree:'35'})[openAt.get('room')]||'0';
 applyView();start();sunClock=installSunClock(sunShadows);study.install();photo.label();const family=installFamily();measures.additions([],()=>false);addEventListener('resize',fit);
 addEventListener('houselanguage',()=>{dirty=true});

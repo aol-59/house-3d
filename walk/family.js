@@ -55,7 +55,6 @@ function installFamily(){
   power.set(preview.power);tint.set(preview.tint);
   Object.assign(privacy.state,preview.privacy);
   for(const [screen,on] of preview.tv)screen.on=on;
-  if(preview.door)Object.assign(doorsUI.doors[0],preview.door);
   preview=null;chosen=-1;refresh();
  }
  function routine(n){
@@ -74,10 +73,6 @@ function installFamily(){
   privacy.state.privacyEntry=privacy.state.privacyFamily=+privateRoom;
   for(const screen of orig.keys())screen.on=false;
   for(const id of tv)media.screens.get(id).on=true;
-  const door=doorsUI.doors[0];
-  if((n===1||n===2)&&!(walker.layer===0&&Math.abs(y-door.at)<.32)){
-   preview.door={hold:door.hold,goal:door.goal};door.goal=+(n===1);door.hold=n===2;
-  }
   chosen=n;refresh();notice(t(en,ar));
  }
  function labels(){

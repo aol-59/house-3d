@@ -384,7 +384,6 @@ function installFamily(){
   power.set(preview.power);tint.set(preview.tint);
   Object.assign(privacy.state,preview.privacy);
   for(const [screen,on] of preview.tv)screen.on=on;
-  if(preview.door)Object.assign(doorsUI.doors[0],preview.door);
   preview=null;chosen=-1;refresh();
  }
  function routine(n){
@@ -403,10 +402,6 @@ function installFamily(){
   privacy.state.privacyEntry=privacy.state.privacyFamily=+privateRoom;
   for(const screen of orig.keys())screen.on=false;
   for(const id of tv)media.screens.get(id).on=true;
-  const door=doorsUI.doors[0];
-  if((n===1||n===2)&&!(walker.layer===0&&Math.abs(y-door.at)<.32)){
-   preview.door={hold:door.hold,goal:door.goal};door.goal=+(n===1);door.hold=n===2;
-  }
   chosen=n;refresh();notice(t(en,ar));
  }
  function labels(){
@@ -1603,6 +1598,8 @@ function installDoors(locked=()=>false){
  const doors=Object.entries({...doorPlan,
   suite:{axis:'x',at:9.875,lo:.15,hi:1.40,level:1,h:3.10,travel:1.265}
  }).map(([key,d])=>({level:0,...d,key,value:0,goal:0,hold:false,parts:[]}));
+ const approach=1.15,depart=1.55;
+ const concealed=d=>d.key==='divider'||d.key==='suite';
  let active=null,lastLayout=null,down=null;
  function space(d,p){
   const u=p[d.axis],v=p[d.axis==='x'?'y':'x'];
@@ -1639,6 +1636,7 @@ function installDoors(locked=()=>false){
   if(!d||!d.parts.length||locked(d.key))return;
   if(d.goal&&space(d,walker).gap<.24){notice('Step clear of the door');return}
   d.goal=1-d.goal;d.hold=!d.goal;dirty=true;
+  if(concealed(d))d.manualGap=space(d,walker).gap;
  }
  // Only offer doors from the spaces directly adjoining them.
  function adjacent(key,p){
@@ -1653,6 +1651,25 @@ function installDoors(locked=()=>false){
   if(key==='bath')return p.x<5.2225&&p.y>=22&&(p.x>=3.395||p.y>=23.7);
   return true;
  }
+ // Distance to the full opening, not the moving edge or camera target.
+ // Separate thresholds keep a stationary visitor from cycling the panels.
+ function proximity(d,gap){
+  const near=walker.layer===d.level&&adjacent(d.key,walker);
+  if(!near||locked(d.key)){
+   d.goal=0;d.hold=false;d.manualGap=null;return;
+  }
+  // A deliberate tap or E works at the current viewpoint. Resume automatic
+  // travel on approach, or when retreating from a manual opening farther out.
+  if(d.manualGap!=null){
+   if(d.hold&&gap>d.manualGap-.08&&gap<=approach&&gap>.30)return;
+   if(!d.hold&&gap>depart&&gap<=d.manualGap+.06){
+    d.manualGap=Math.min(d.manualGap,gap);return;
+   }
+   d.manualGap=null;d.hold=false;
+  }
+  if(gap<=approach)d.goal=1;
+  else if(gap>=depart)d.goal=0;
+ }
  function tick(dt){
   if(lastLayout!==layout)swap();
   let next=null,best=5;
@@ -1660,7 +1677,8 @@ function installDoors(locked=()=>false){
    if(!d.parts.length)continue;
    if(locked(d.key)){d.goal=0;d.hold=false}
    const {u,v,gap}=space(d,walker);
-   if(gap>1.1)d.hold=false;
+   if(concealed(d))proximity(d,gap);
+   else if(gap>1.1)d.hold=false;
    const target=(d.lo+d.hi)/2;
    const look=((d.axis==='x'?Math.sin(yaw):Math.cos(yaw))*(target-u)-(d.axis==='x'?Math.cos(yaw):Math.sin(yaw))*v)/Math.max(.001,Math.hypot(target-u,v));
    if(adjacent(d.key,walker)&&!locked(d.key)&&walker.layer===d.level&&gap<(d.key==='divider'?3.15:2.25)&&look>.22&&gap+1.35*(1-look)<best){
@@ -1686,7 +1704,7 @@ function installDoors(locked=()=>false){
   for(const d of doors){
    if(!d.parts.length||d.level!==a.layer)continue;
    const old=space(d,a),now=space(d,b);
-   if(d.key!=='suite'&&adjacent(d.key,a)&&!locked(d.key)&&!d.hold&&now.gap<.75&&Math.abs(now.v)<Math.abs(old.v)-.00001&&now.u>d.lo-.03&&now.u<d.hi+.03)d.goal=1;
+   if(!concealed(d)&&adjacent(d.key,a)&&!locked(d.key)&&!d.hold&&now.gap<.75&&Math.abs(now.v)<Math.abs(old.v)-.00001&&now.u>d.lo-.03&&now.u<d.hi+.03)d.goal=1;
    const distance=gapToLeaf(d,b,d.value);
    if(distance<.192&&distance<gapToLeaf(d,a,d.value)-.000001)return true;
   }
